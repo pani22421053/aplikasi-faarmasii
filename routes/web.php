@@ -34,7 +34,11 @@ Route::post('/transaksi/store', [TransaksiController::class, 'store'])->name('tr
 Route::get('/transaksi/tambah', [TransaksiController::class, 'create'])->name('transaksi.create');
 
 Route::get('/rekap-penjualan', [RekapPenjualanController::class, 'index'])->name('rekap.index');
-
+// Route untuk cek barcode obat secara otomatis
+Route::get('/obat/cek-barcode/{barcode}', [App\Http\Controllers\ObatController::class, 'cekBarcode'])->name('obat.cekBarcode');
+Route::get('/transaksi/{id}', [TransaksiController::class, 'show'])->name('transaksi.show');
+Route::get('/rekap-stok', [App\Http\Controllers\RekapStokController::class, 'index'])->name('rekap.stok');
 });
+
 
 

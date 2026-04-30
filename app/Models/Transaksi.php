@@ -12,6 +12,9 @@ class Transaksi extends Model
     public function details() {
         return $this->hasMany(DetailTransaksi::class);
     }
+    // public function details() {
+    //return $this->hasMany(DetailTransaksi::class, 'transaksi_id');
+//}
     public function obat()
     {
     // Transaksi ini "Milik" (belongsTo) model Obat

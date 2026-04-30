@@ -1,202 +1,255 @@
 @extends('layouts.app')
 
 @section('content')
-<div class="container-fluid">
-    <div class="main-card" style="background: white; border-radius: 20px; padding: 25px; box-shadow: 0 10px 30px rgba(0,0,0,0.1); margin-bottom: 30px;">
-        <h2 style="font-weight: bold; margin-bottom: 20px; color: #333;">Halaman Transaksi Penjualan</h2>
-        
-        <div class="row">
-            <div class="col-md-4" style="margin-bottom: 15px;">
-                <label style="font-weight: 600;">1. Kategori Pembeli:</label>
-                <select id="kategori_pembeli" class="form-control" style="border-radius: 10px;">
-                    <option value="umum">Umum (Harga Normal)</option>
-                    <option value="bidan">Bidan (Diskon 5%)</option>
-                    <option value="reseller">Reseller (Diskon 10%)</option>
-                </select>
-            </div>
+<link href="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/css/select2.min.css" rel="stylesheet" />
 
-            <div class="col-md-4" style="margin-bottom: 15px;">
-                <label style="font-weight: 600;">2. Pilih Nama Obat:</label>
-                <select id="pilih_obat" class="form-control" style="border-radius: 10px;">
-                    <option value="">-- Pilih Obat --</option>
-                    @if(isset($data_obat))
+<style>
+    /* CSS BIAR TAMPILAN LEBAR & MODERN */
+    #sidebar-wrapper, .sidebar { display: none !important; }
+    #page-content-wrapper { width: 100% !important; padding: 0 !important; }
+
+    :root {
+        --primary-color: #0077b6;
+        --secondary-color: #caf0f8;
+        --accent-color: #fb8500;
+        --bg-main: #e0f2fe;
+    }
+
+    body { background-color: var(--bg-main); font-family: 'Poppins', sans-serif; }
+    .full-container { max-width: 95%; margin: 20px auto; }
+    .glass-card { background: white; border-radius: 25px; box-shadow: 0 15px 35px rgba(0, 0, 0, 0.1); padding: 30px; border: none; }
+    
+    .barcode-header {
+        background: linear-gradient(135deg, #023e8a 0%, #0077b6 100%);
+        color: white; border-radius: 25px; padding: 40px; margin-bottom: 30px; text-align: center;
+    }
+
+    .barcode-input {
+        background: white; color: #023e8a; font-size: 2.2rem; font-weight: bold;
+        height: 80px; border-radius: 15px; border: 4px solid var(--secondary-color); text-align: center; margin-top: 15px;
+    }
+
+    /* BIAR KOTAK PENCARIANNYA CANTIK */
+    .select2-container .select2-selection--single {
+        height: 55px !important; border-radius: 12px !important; border: 2px solid #ddd !important;
+    }
+    .select2-container--default .select2-selection--single .select2-selection__rendered {
+        line-height: 50px !important; padding-left: 15px !important; font-size: 1.1rem;
+    }
+    .select2-container--default .select2-selection--single .select2-selection__arrow { height: 50px !important; }
+
+    .form-control-lg-custom { height: 55px; font-size: 1.1rem; border-radius: 12px; border: 2px solid #ddd; }
+    .total-box { background: #1e293b; color: white; border-radius: 20px; padding: 25px; display: flex; justify-content: space-between; align-items: center; }
+    .big-price { font-size: 2.8rem; font-weight: 800; color: #38bdf8; }
+    .btn-selesaikan { background: #facc15; color: #1e293b; font-size: 1.4rem; font-weight: bold; padding: 15px 40px; border-radius: 15px; border: none; transition: 0.3s; }
+</style>
+
+<div class="full-container">
+    <div class="mb-3">
+        <a href="{{ route('dashboard') }}" class="btn btn-light shadow-sm text-muted"><i class="fas fa-arrow-left"></i> Kembali ke Dashboard</a>
+    </div>
+
+    <div class="barcode-header">
+        <h1 class="fw-bold">Kasir Apotek Tanjung Sari Farma</h1>
+        <div class="row justify-content-center">
+            <div class="col-md-8">
+                <input type="text" id="input_barcode" class="form-control barcode-input" placeholder="SCAN DISINI" autofocus>
+            </div>
+        </div>
+    </div>
+
+    <div class="row g-4">
+        <div class="col-xl-4 col-lg-5">
+            <div class="glass-card h-100">
+                <h4 class="mb-4 border-bottom pb-2"><i class="fas fa-tag"></i> Detail Produk</h4>
+                
+                <div class="mb-3">
+                    <label class="fw-bold small">Kategori Pembeli</label>
+                    <select id="kategori_pembeli" class="form-control form-control-lg-custom">
+                        <option value="umum">Umum (Standard)</option>
+                        <option value="bidan">Bidan (Harga Khusus)</option>
+                        <option value="reseller">Reseller (Retail)</option>
+                    </select>
+                </div>
+
+                <div class="mb-3">
+                    <label class="fw-bold small">Pilih/Ketik Nama Obat</label>
+                    <select id="pilih_obat" class="form-control">
+                        <option value="">-- Ketik Nama Obat --</option>
                         @foreach($data_obat as $obat)
-                            <option value="{{ $obat->id }}" data-harga="{{ $obat->harga }}">
+                            <option value="{{ $obat->id }}" 
+                                    data-harga="{{ $obat->harga }}" 
+                                    data-harga-bidan="{{ $obat->harga_bidan }}" 
+                                    data-harga-retail="{{ $obat->harga_retail }}">
                                 {{ $obat->nama_obat }}
                             </option>
                         @endforeach
-                    @endif
-                </select>
-            </div>
+                    </select>
+                </div>
 
-            <div class="col-md-4" style="margin-bottom: 15px;">
-                <label style="font-weight: 600;">3. Jumlah Beli:</label>
-                <input type="number" id="jumlah_beli" class="form-control" value="1" min="1" style="border-radius: 10px;">
+                <div class="mb-3">
+                    <label class="fw-bold small">Jumlah Beli</label>
+                    <input type="number" id="jumlah_beli" class="form-control form-control-lg-custom" value="1" min="1">
+                </div>
+
+                <div class="mb-4">
+                    <label class="fw-bold small">Harga Satuan</label>
+                    <input type="text" id="harga_tampil" class="form-control form-control-lg-custom fw-bold text-primary" readonly placeholder="Rp 0">
+                </div>
+
+                <button type="button" id="btn_tambah" class="btn btn-primary w-100 py-3 fw-bold" style="border-radius: 12px; font-size: 1.1rem;">
+                    <i class="fas fa-cart-plus me-2"></i> Tambah ke Keranjang
+                </button>
             </div>
         </div>
 
-        <div class="row" style="margin-top: 10px;">
-            <div class="col-md-12">
-                <label style="font-weight: 600;">Harga Satuan (Setelah Diskon):</label>
-                <input type="text" id="harga_tampil" class="form-control" readonly 
-                       style="background: #f8f9fa; font-weight: bold; color: #007ead; border-radius: 10px;" 
-                       placeholder="Harga muncul otomatis...">
+        <div class="col-xl-8 col-lg-7">
+            <div class="glass-card h-100 d-flex flex-column">
+                <h4 class="mb-4 border-bottom pb-2"><i class="fas fa-shopping-cart"></i> Keranjang Belanja</h4>
+                <div class="table-responsive flex-grow-1">
+                    <table class="table table-modern table-hover" id="tabel_keranjang">
+                        <thead>
+                            <tr>
+                                <th>Nama Obat</th>
+                                <th class="text-center">Jumlah</th>
+                                <th>Subtotal</th>
+                                <th class="text-center">Aksi</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr id="baris_kosong">
+                                <td colspan="4" class="text-center py-5 text-muted">Belum ada item yang di-scan.</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <div class="total-box shadow">
+                    <div>
+                        <p class="mb-0 small opacity-75">Total Yang Harus Dibayar:</p>
+                        <div id="total_bayar" class="big-price">Rp 0</div>
+                    </div>
+                    <button type="button" id="btn_simpan" class="btn-selesaikan">
+                        SIMPAN & CETAK <i class="fas fa-print ms-2"></i>
+                    </button>
+                </div>
             </div>
         </div>
-
-        <button type="button" id="btn_tambah" class="btn btn-primary" style="border-radius: 10px; margin-top: 20px; width: 100%; font-weight: bold; padding: 10px;">
-            <i class="fas fa-cart-plus"></i> Tambah ke Keranjang
-        </button>
-    </div>
-
-    <div class="main-card" style="background: white; border-radius: 20px; padding: 25px; box-shadow: 0 10px 30px rgba(0,0,0,0.1);">
-        <h4 style="font-weight: bold; margin-bottom: 20px; color: #333;">Daftar Belanja</h4>
-        <div class="table-responsive">
-            <table class="table table-hover" id="tabel_keranjang">
-                <thead style="background: #007ead; color: white;">
-                    <tr>
-                        <th>Nama Obat</th>
-                        <th>Harga Satuan</th>
-                        <th>Jumlah</th>
-                        <th>Subtotal</th>
-                        <th class="text-center">Aksi</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    <tr id="baris_kosong">
-                        <td colspan="5" class="text-center" style="color: #999; padding: 30px;">Belum ada obat yang dimasukkan ke keranjang.</td>
-                    </tr>
-                </tbody>
-                <tfoot>
-                    <tr style="background: #f1f1f1; font-weight: bold; font-size: 1.2rem;">
-                        <td colspan="3" class="text-right">TOTAL BAYAR:</td>
-                        <td id="total_bayar" style="color: #d9534f;">Rp 0</td>
-                        <td></td>
-                    </tr>
-                </tfoot>
-            </table>
-        </div>
-
-        <button type="button" id="btn_simpan" class="btn btn-success" style="width: 100%; border-radius: 10px; font-weight: bold; margin-top: 15px; padding: 12px;">
-            SIMPAN TRANSAKSI & CETAK STRUK
-        </button>
     </div>
 </div>
 
 <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js"></script>
+
 <script>
     $(document).ready(function() {
-        
-        // Fungsi Hitung Harga
-        function hitungHargaSatuan() {
-            var hargaAsli = $('#pilih_obat option:selected').data('harga');
-            var kategori = $('#kategori_pembeli').val();
-            var hargaFinal = hargaAsli;
-
-            if (hargaAsli) {
-                if (kategori === 'bidan') hargaFinal = hargaAsli * 0.95;
-                else if (kategori === 'reseller') hargaFinal = hargaAsli * 0.90;
-
-                $('#harga_tampil').val('Rp ' + Math.round(hargaFinal).toLocaleString('id-ID'));
-            } else {
-                $('#harga_tampil').val('');
-            }
-        }
-
-        $('#pilih_obat, #kategori_pembeli').on('change', function() {
-            hitungHargaSatuan();
+        // AKTIFKAN FITUR KETIK (SELECT2)
+        $('#pilih_obat').select2({
+            placeholder: "-- Ketik Nama Obat --",
+            allowClear: true,
+            width: '100%'
         });
 
-        // Fungsi Tambah ke Keranjang
-        $('#btn_tambah').on('click', function() {
-            var idObat = $('#pilih_obat').val();
-            var namaObat = $('#pilih_obat option:selected').text();
-            var hargaTampil = $('#harga_tampil').val();
-            var jumlah = $('#jumlah_beli').val();
-            
-            if (!hargaTampil || idObat == "") {
-                alert("Pilih obat dulu ya, Pani!");
-                return;
+        $('#input_barcode').focus();
+
+        // 1. SCAN BARCODE
+        $('#input_barcode').on('keypress', function(e) {
+            if (e.which == 13) {
+                e.preventDefault();
+                var barcode = $(this).val().trim();
+                if (barcode !== "") {
+                    $.ajax({
+                        url: "/cek-barcode/" + barcode,
+                        type: "GET",
+                        success: function(response) {
+                            if (response.success) {
+                                // .trigger('change') wajib supaya Select2 ikut update gambarnya
+                                $('#pilih_obat').val(response.data.id).trigger('change');
+                                setTimeout(function() {
+                                    $('#btn_tambah').click();
+                                    $('#input_barcode').val('').focus();
+                                }, 400);
+                            } else {
+                                alert("Obat tidak ditemukan!");
+                                $('#input_barcode').val('').focus();
+                            }
+                        }
+                    });
+                }
             }
+        });
 
-            var hargaAngka = parseInt(hargaTampil.replace(/[^0-9]/g, ''));
-            var subtotal = hargaAngka * jumlah;
+        // 2. HITUNG HARGA
+        function hitungHarga() {
+            var opt = $('#pilih_obat option:selected');
+            var kat = $('#kategori_pembeli').val();
+            var h = (kat === 'bidan') ? opt.data('harga-bidan') : (kat === 'reseller') ? opt.data('harga-retail') : opt.data('harga');
+            if (h) $('#harga_tampil').val('Rp ' + Math.round(h).toLocaleString('id-ID'));
+            else $('#harga_tampil').val('');
+        }
+        $('#pilih_obat, #kategori_pembeli').on('change', hitungHarga);
 
+        // 3. TAMBAH KE TABEL
+        $('#btn_tambah').on('click', function() {
+            var id = $('#pilih_obat').val();
+            var nama = $('#pilih_obat option:selected').text();
+            var hargaStr = $('#harga_tampil').val();
+            var qty = $('#jumlah_beli').val();
+            if (!id || !hargaStr) return;
+
+            var harga = parseInt(hargaStr.replace(/[^0-9]/g, ''));
+            var subtotal = harga * qty;
             $('#baris_kosong').remove();
 
-            var barisBaru = `
-                <tr>
-                    <td class="font-weight-bold">${namaObat}</td>
-                    <td>${hargaTampil}</td>
-                    <td>${jumlah}</td>
-                    <td class="subtotal_angka" data-value="${subtotal}" data-obat-id="${idObat}">Rp ${subtotal.toLocaleString('id-ID')}</td>
-                    <td class="text-center">
-                        <button type="button" class="btn btn-danger btn-sm btn_hapus" style="border-radius: 5px;">Hapus</button>
-                    </td>
-                </tr>
-            `;
-            
-            $('#tabel_keranjang tbody').append(barisBaru);
-            updateTotalBayar();
+            var row = `<tr>
+                <td><strong>${nama}</strong></td>
+                <td class="text-center">${qty}</td>
+                <td class="subtotal_val" data-id="${id}" data-v="${subtotal}">Rp ${subtotal.toLocaleString('id-ID')}</td>
+                <td class="text-center"><button class="btn btn-sm btn-outline-danger btn-del"><i class="fas fa-trash"></i></button></td>
+            </tr>`;
+            $('#tabel_keranjang tbody').append(row);
+            updateTotal();
+            $('#pilih_obat').val('').trigger('change');
         });
 
-        // Fungsi Hapus Baris
-        $(document).on('click', '.btn_hapus', function() {
+        $(document).on('click', '.btn-del', function() {
             $(this).closest('tr').remove();
             if ($('#tabel_keranjang tbody tr').length === 0) {
-                $('#tabel_keranjang tbody').append('<tr id="baris_kosong"><td colspan="5" class="text-center" style="color: #999; padding: 30px;">Belum ada obat yang dimasukkan ke keranjang.</td></tr>');
+                $('#tabel_keranjang tbody').append('<tr id="baris_kosong"><td colspan="4" class="text-center py-5 text-muted">Belum ada item.</td></tr>');
             }
-            updateTotalBayar();
+            updateTotal();
         });
 
-        // Fungsi Update Total
-        function updateTotalBayar() {
+        function updateTotal() {
             var total = 0;
-            $('.subtotal_angka').each(function() {
-                total += parseInt($(this).data('value'));
-            });
+            $('.subtotal_val').each(function() { total += parseInt($(this).data('v')); });
             $('#total_bayar').text('Rp ' + total.toLocaleString('id-ID'));
         }
 
-        // Fungsi Simpan (AJAX)
+        // 4. SIMPAN
         $('#btn_simpan').on('click', function() {
             var items = [];
-            var totalBayar = parseInt($('#total_bayar').text().replace(/[^0-9]/g, ''));
-            var kategori = $('#kategori_pembeli').val();
-
             $('#tabel_keranjang tbody tr').each(function() {
                 if ($(this).attr('id') !== 'baris_kosong') {
-                    var row = $(this);
                     items.push({
-                        obat_id: row.find('.subtotal_angka').data('obat-id'), 
-                        jumlah: row.find('td:eq(2)').text(),
-                        harga_satuan: parseInt(row.find('td:eq(1)').text().replace(/[^0-9]/g, '')),
-                        subtotal: row.find('.subtotal_angka').data('value')
+                        obat_id: $(this).find('.subtotal_val').data('id'),
+                        jumlah: $(this).find('td:eq(1)').text(),
+                        harga_satuan: parseInt($(this).find('.subtotal_val').data('v')) / parseInt($(this).find('td:eq(1)').text()),
+                        subtotal: $(this).find('.subtotal_val').data('v')
                     });
                 }
             });
-
-            if (items.length === 0) {
-                alert("Keranjang masih kosong, Pani!");
-                return;
-            }
-
+            if (items.length === 0) return alert("Keranjang kosong!");
             $.ajax({
                 url: "{{ route('transaksi.store') }}",
                 type: "POST",
-                data: {
-                    _token: "{{ csrf_token() }}",
-                    kategori_pembeli: kategori,
-                    total_bayar: totalBayar,
-                    items: items
+                data: { 
+                    _token: "{{ csrf_token() }}", 
+                    total_bayar: parseInt($('#total_bayar').text().replace(/[^0-9]/g, '')), 
+                    items: items,
+                    kategori_pembeli: $('#kategori_pembeli').val()
                 },
-                success: function(response) {
-                    alert(response.message);
-                    location.reload(); 
-                },
-                error: function(xhr) {
-                    alert("Gagal simpan: " + xhr.responseJSON.message);
-                }
+                success: function() { alert("Simpan Berhasil!"); location.reload(); }
             });
         });
     });

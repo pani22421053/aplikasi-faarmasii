@@ -7,6 +7,8 @@ use App\Models\MedicineBatch;
 use App\Models\Distributor;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use App\Models\Pembelian;
+
 
 class ObatController extends Controller
 {
@@ -38,8 +40,13 @@ class ObatController extends Controller
     public function create()
     {
         $distributors = Distributor::all();
-        return view('obat.create', compact('distributors'));
+        
+        // Ambil 5 riwayat barang masuk terbaru untuk ditampilkan di bawah form
+        $riwayatMasuk = Pembelian::with('obat')->orderBy('created_at', 'desc')->take(5)->get();
+
+        return view('obat.create', compact('distributors', 'riwayatMasuk'));
     }
+    
 
     public function store(Request $request)
     {
@@ -65,6 +72,7 @@ class ObatController extends Controller
                 
                 // Simpan ke tabel OBATS
                 $obat = Obat::create([
+                    'barcode'        => $request->barcode,
                     'distributor_id' => $request->distributor_id,
                     'nama_obat'      => $request->nama_obat,
                     'kategori'       => $request->kategori,
@@ -139,5 +147,24 @@ class ObatController extends Controller
     {
         Obat::findOrFail($id)->delete();
         return redirect()->route('obat.index')->with('success', 'Data Dihapus!');
+    }
+    // --- TAMBAHKAN INI DI BAGIAN BAWAH ---
+
+    public function cekBarcode($barcode)
+    {
+        // Cari obat berdasarkan barcode
+        $obat = Obat::where('barcode', $barcode)->first();
+
+        if ($obat) {
+            return response()->json([
+                'success' => true,
+                'data' => $obat
+            ]);
+        } else {
+            return response()->json([
+                'success' => false,
+                'message' => 'Obat tidak ditemukan di sistem!'
+            ]);
+        }
     }
 }

@@ -14,10 +14,10 @@ class MedicineBatch extends Model
         'distributor_id', 
         'no_batch', 
         'stok_masuk', 
-        'sisa_stok', 
+        'sisa_stok', // Gunakan sisa_stok secara konsisten
         'harga_beli', 
         'tgl_masuk', 
-        'tgl_kadaluarsa'
+        'tgl_kadaluarsa' // Gunakan tgl_kadaluarsa secara konsisten
     ];
 
     // Relasi ke tabel obats
@@ -26,7 +26,7 @@ class MedicineBatch extends Model
         return $this->belongsTo(Obat::class, 'obat_id');
     }
 
-    // Fitur Pintar buat Dashboard
+    // Fitur Pintar buat Dashboard (Akses via $batch->status_kadaluarsa)
     public function getStatusKadaluarsaAttribute()
     {
         if (!$this->tgl_kadaluarsa) return 'Data Kosong';
