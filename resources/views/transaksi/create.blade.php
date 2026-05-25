@@ -4,7 +4,7 @@
 <link href="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/css/select2.min.css" rel="stylesheet" />
 
 <style>
-    /* CSS BIAR TAMPILAN LEBAR & MODERN */
+    /* CSS TAMPILAN LEBAR & MODERN */
     #sidebar-wrapper, .sidebar { display: none !important; }
     #page-content-wrapper { width: 100% !important; padding: 0 !important; }
 
@@ -29,7 +29,7 @@
         height: 80px; border-radius: 15px; border: 4px solid var(--secondary-color); text-align: center; margin-top: 15px;
     }
 
-    /* BIAR KOTAK PENCARIANNYA CANTIK */
+    /* KOTAK PENCARIAN SELECT2 */
     .select2-container .select2-selection--single {
         height: 55px !important; border-radius: 12px !important; border: 2px solid #ddd !important;
     }
@@ -67,8 +67,12 @@
                     <label class="fw-bold small">Kategori Pembeli</label>
                     <select id="kategori_pembeli" class="form-control form-control-lg-custom">
                         <option value="umum">Umum (Standard)</option>
-                        <option value="bidan">Bidan (Harga Khusus)</option>
-                        <option value="reseller">Reseller (Retail)</option>
+                        
+                        {{-- 🌟 SINKRONISASI DATABASE: Diubah ke .username agar sinkron --}}
+                        @if(auth()->user()->username === 'pemilik')
+                            <option value="bidan">Bidan (Harga Khusus)</option>
+                            <option value="reseller">Reseller (Retail)</option>
+                        @endif
                     </select>
                 </div>
 
@@ -163,7 +167,6 @@
                         type: "GET",
                         success: function(response) {
                             if (response.success) {
-                                // .trigger('change') wajib supaya Select2 ikut update gambarnya
                                 $('#pilih_obat').val(response.data.id).trigger('change');
                                 setTimeout(function() {
                                     $('#btn_tambah').click();
@@ -179,7 +182,7 @@
             }
         });
 
-        // 2. HITUNG HARGA
+        // 2. HITUNG HARGA DINAMIS (MULTI-TIER PRICING)
         function hitungHarga() {
             var opt = $('#pilih_obat option:selected');
             var kat = $('#kategori_pembeli').val();
@@ -189,13 +192,13 @@
         }
         $('#pilih_obat, #kategori_pembeli').on('change', hitungHarga);
 
-        // 3. TAMBAH KE TABEL
+        // 3. TAMBAH KE TABEL KERANJANG
         $('#btn_tambah').on('click', function() {
             var id = $('#pilih_obat').val();
-            var nama = $('#pilih_obat option:selected').text();
+            var nama = $('#pilih_obat option:selected').text().trim();
             var hargaStr = $('#harga_tampil').val();
-            var qty = $('#jumlah_beli').val();
-            if (!id || !hargaStr) return;
+            var qty = parseInt($('#jumlah_beli').val());
+            if (!id || !hargaStr || qty < 1) return;
 
             var harga = parseInt(hargaStr.replace(/[^0-9]/g, ''));
             var subtotal = harga * qty;
@@ -210,12 +213,13 @@
             $('#tabel_keranjang tbody').append(row);
             updateTotal();
             $('#pilih_obat').val('').trigger('change');
+            $('#jumlah_beli').val('1');
         });
 
         $(document).on('click', '.btn-del', function() {
             $(this).closest('tr').remove();
             if ($('#tabel_keranjang tbody tr').length === 0) {
-                $('#tabel_keranjang tbody').append('<tr id="baris_kosong"><td colspan="4" class="text-center py-5 text-muted">Belum ada item.</td></tr>');
+                $('#tabel_keranjang tbody').append('<tr id="baris_kosong"><td colspan="4" class="text-center py-5 text-muted">Belum ada item yang di-scan.</td></tr>');
             }
             updateTotal();
         });
@@ -226,30 +230,63 @@
             $('#total_bayar').text('Rp ' + total.toLocaleString('id-ID'));
         }
 
-        // 4. SIMPAN
+        // 4. SIMPAN & CETAK TRANSAKSI
         $('#btn_simpan').on('click', function() {
             var items = [];
+            
             $('#tabel_keranjang tbody tr').each(function() {
                 if ($(this).attr('id') !== 'baris_kosong') {
-                    items.push({
-                        obat_id: $(this).find('.subtotal_val').data('id'),
-                        jumlah: $(this).find('td:eq(1)').text(),
-                        harga_satuan: parseInt($(this).find('.subtotal_val').data('v')) / parseInt($(this).find('td:eq(1)').text()),
-                        subtotal: $(this).find('.subtotal_val').data('v')
-                    });
+                    var qty = parseInt($(this).find('td:eq(1)').text());
+                    var subtotal = parseInt($(this).find('.subtotal_val').data('v'));
+                    var obatId = $(this).find('.subtotal_val').data('id');
+                    
+                    if(obatId) {
+                        items.push({
+                            obat_id: obatId,
+                            jumlah: qty,
+                            harga_satuan: subtotal / qty,
+                            subtotal: subtotal
+                        });
+                    }
                 }
             });
-            if (items.length === 0) return alert("Keranjang kosong!");
+
+            if (items.length === 0) {
+                alert("Keranjang masih kosong!");
+                return;
+            }
+
+            var tombol = $(this);
+            tombol.prop('disabled', true).text('MENYIMPAN...');
+
             $.ajax({
                 url: "{{ route('transaksi.store') }}",
                 type: "POST",
                 data: { 
                     _token: "{{ csrf_token() }}", 
-                    total_bayar: parseInt($('#total_bayar').text().replace(/[^0-9]/g, '')), 
+                    total_harga: parseInt($('#total_bayar').text().replace(/[^0-9]/g, '')), 
                     items: items,
                     kategori_pembeli: $('#kategori_pembeli').val()
                 },
-                success: function() { alert("Simpan Berhasil!"); location.reload(); }
+                success: function(response) {
+                    alert("Simpan Berhasil!");
+                    
+                    // 🌟 TAMBAHAN UTAMA: Membuka tab cetak struk di tab baru, lalu me-reload halaman kasir
+                    if(response.redirect_url) {
+                        window.open(response.redirect_url, '_blank');
+                    }
+                    location.reload(); 
+                },
+                error: function(xhr) {
+                    tombol.prop('disabled', false).text('SIMPAN & CETAK');
+                    
+                    if (xhr.responseJSON && xhr.responseJSON.message) {
+                        alert(xhr.responseJSON.message);
+                    } else {
+                        alert("Terjadi kesalahan pada server (Error " + xhr.status + ").");
+                    }
+                    console.error(xhr.responseText);
+                }
             });
         });
     });

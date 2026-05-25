@@ -2,10 +2,9 @@
 
 namespace Database\Seeders;
 
-use Illuminate\Database\Console\Seeds\WithoutModelEvents;
 use Illuminate\Database\Seeder;
-use App\Models\User; // Penting untuk memanggil Model User
-use Illuminate\Support\Facades\Hash; // Penting untuk enkripsi password
+use App\Models\User;
+use Illuminate\Support\Facades\Hash;
 
 class UserSeeder extends Seeder
 {
@@ -14,19 +13,19 @@ class UserSeeder extends Seeder
      */
     public function run(): void
     {
-        // 1. Buat data untuk PEMILIK
+        // Akun Resmi Pemilik untuk Skripsi
         User::create([
-            'name' => 'Pani Pemilik',
+            'name' => 'Stephany Pemilik',
             'username' => 'pemilik',
-            'password' => Hash::make('password123'), // Passwordnya nanti: password123
+            'password' => Hash::make('123456'),
             'role' => 'pemilik',
         ]);
 
-        // 2. Buat data untuk KASIR
+        // Akun Resmi Kasir untuk Skripsi
         User::create([
             'name' => 'Staff Kasir',
             'username' => 'kasir',
-            'password' => Hash::make('password123'), // Passwordnya nanti: password123
+            'password' => Hash::make('123456'),
             'role' => 'kasir',
         ]);
     }

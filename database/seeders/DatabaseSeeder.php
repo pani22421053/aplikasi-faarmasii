@@ -11,7 +11,7 @@ class DatabaseSeeder extends Seeder
      */
     public function run(): void
     {
-        // Baris ini yang paling penting, Pani!
+        // Memanggil UserSeeder secara resmi sesuai arsitektur Laravel
         $this->call([
             UserSeeder::class,
         ]);

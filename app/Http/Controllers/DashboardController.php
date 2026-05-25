@@ -6,7 +6,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use App\Models\MedicineBatch;
 use App\Models\Transaksi; 
-use App\Models\DetailTransaksi; // <-- WAJIB ADA INI BIAR GAK MERAH
+use App\Models\DetailTransaksi;
 
 class DashboardController extends Controller
 {
@@ -15,43 +15,63 @@ class DashboardController extends Controller
         $user = Auth::user();
         $search = $request->query('search');
 
-        // 1. Ambil data untuk tabel FEFO
-        $query = MedicineBatch::with('medicine');
+        // =========================================================================
+        // JIKA YANG LOGIN ADALAH KASIR (Tampilan Khusus Kasir - Tanpa Data Keuangan)
+        // =========================================================================
+        if ($user->role === 'kasir') {
+            $query = MedicineBatch::with('medicine');
 
-        if ($search) {
-            $query->whereHas('medicine', function($q) use ($search) {
-                $q->where('nama_obat', 'like', '%' . $search . '%');
-            })->orWhere('no_batch', 'like', '%' . $search . '%');
+            if ($search) {
+                $query->whereHas('medicine', function($q) use ($search) {
+                    $q->where('nama_obat', 'like', '%' . $search . '%');
+                })->orWhere('no_batch', 'like', '%' . $search . '%');
+            }
+
+            $batches = $query->orderBy('tgl_kadaluarsa', 'asc')->get();
+            $totalStok = MedicineBatch::sum('sisa_stok');
+            $stokMenipis = MedicineBatch::where('sisa_stok', '<', 10)->count();
+
+            return view('dashboard.kasir', compact('user', 'batches', 'totalStok', 'stokMenipis'));
         }
 
-        $batches = $query->orderBy('tgl_kadaluarsa', 'asc')->get();
+        // =========================================================================
+        // JIKA YANG LOGIN ADALAH PEMILIK (Tampilan Lengkap + Omzet + Keuntungan)
+        // =========================================================================
+        if ($user->role === 'pemilik') {
+            $query = MedicineBatch::with('medicine');
 
-        // 2. Hitung Ringkasan Stok
-        $totalStok = MedicineBatch::sum('sisa_stok');
-        $stokMenipis = MedicineBatch::where('sisa_stok', '<', 10)->count();
+            if ($search) {
+                $query->whereHas('medicine', function($q) use ($search) {
+                    $q->where('nama_obat', 'like', '%' . $search . '%');
+                })->orWhere('no_batch', 'like', '%' . $search . '%');
+            }
 
-        // 3. Hitung Omzet (Uang Masuk)
-        $omzetHariIni = Transaksi::whereDate('created_at', date('Y-m-d'))->sum('total_harga');
+            $batches = $query->orderBy('tgl_kadaluarsa', 'asc')->get();
+            
+            // 1. Hitung ringkasan stok
+            $totalStok = MedicineBatch::sum('sisa_stok');
+            $stokMenipis = MedicineBatch::where('sisa_stok', '<', 10)->count();
+            
+            // 2. Hitung Omzet Hari Ini
+            $omzetHariIni = Transaksi::whereDate('created_at', date('Y-m-d'))->sum('total_harga');
+            
+            // 3. Hitung Keuntungan Hari Ini (Sengaja dibuat manual mencari ID Batch agar BYPASS eror relasi model)
+            $keuntunganHariIni = DetailTransaksi::whereHas('transaksi', function($q) {
+                    $q->whereDate('created_at', date('Y-m-d'));
+                })
+                ->get()
+                ->sum(function($detail) {
+                    // Bypass relasi: Langsung tembak nyari ke model MedicineBatch berdasarkan ID-nya
+                    $batchObat = MedicineBatch::find($detail->medicine_batch_id);
+                    $hargaModal = $batchObat->harga_beli ?? 0; 
+                    
+                    return ($detail->harga_satuan - $hargaModal) * $detail->jumlah;
+                });
 
-        // 4. Hitung Keuntungan (Profit)
-        $keuntunganHariIni = DetailTransaksi::whereHas('transaksi', function($q) {
-                $q->whereDate('created_at', date('Y-m-d'));
-            })
-            ->get()
-            ->sum(function($detail) {
-                // Pastikan relasi 'batch' ada di model DetailTransaksi
-                $hargaModal = $detail->batch->harga_beli ?? 0; 
-                return ($detail->harga_satuan - $hargaModal) * $detail->jumlah;
-            });
-
-        // CUMA BOLEH ADA SATU RETURN DI SINI
-        return view('dashboard.index', compact(
-            'user', 
-            'batches', 
-            'totalStok', 
-            'stokMenipis', 
-            'omzetHariIni', 
-            'keuntunganHariIni'
-        ));
+            // Dilempar ke file views/dashboard/pemilik.blade.php
+            return view('dashboard.pemilik', compact(
+                'user', 'batches', 'totalStok', 'stokMenipis', 'omzetHariIni', 'keuntunganHariIni'
+            ));
+        }
     }
 }

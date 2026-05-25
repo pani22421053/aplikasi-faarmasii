@@ -1,44 +1,95 @@
 <!DOCTYPE html>
-<html>
+<html lang="id">
 <head>
-    <title>Apotek Tanjung Sari Farma</title>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sistem Informasi Farmasi - Apotek Tanjung Sari Farma</title>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    
     <style>
-        body { font-family: 'Segoe UI', sans-serif; margin: 0; padding: 0; display: flex; height: 100vh; }
+        html, body { height: 100%; margin: 0; padding: 0; overflow: hidden; }
+        .wrapper { display: flex; width: 100%; height: 100vh; }
         
-        /* 1. Sidebar (Warna Biru Tua) */
-        .sidebar { width: 250px; background-color: #007bff; color: white; padding: 20px; flex-shrink: 0; display: flex; flex-direction: column; align-items: center; }
-        .sidebar-logo { background-color: white; padding: 10px; border-radius: 5px; margin-bottom: 30px; text-align: center; color: #333; width: 100%; }
-        .sidebar-menu { width: 100%; }
-        .sidebar-menu a { display: block; background-color: white; color: #333; text-decoration: none; padding: 10px 15px; margin-bottom: 10px; border-radius: 5px; text-align: left; font-weight: bold; }
-        .sidebar-menu a:hover, .sidebar-menu a.active { background-color: #eee; border-left: 5px solid #0056b3; }
-        .logout-btn { margin-top: auto; background-color: #ff4d4d !important; color: white !important; }
+        /* SIDEBAR: Warna disamakan dengan Dashboard Asli (Biru Toska Gelap) */
+        .sidebar { 
+            width: 260px; 
+            background-color: #0b7696; 
+            color: white; 
+            padding: 25px 20px; 
+            flex-shrink: 0; 
+            display: flex; 
+            flex-direction: column; 
+            height: 100vh;
+        }
+        .sidebar-brand { font-size: 1.35rem; font-weight: 700; margin-bottom: 3px; padding-left: 5px; letter-spacing: 0.5px; }
+        .sidebar-role { font-size: 0.85rem; color: rgba(255, 255, 255, 0.7); margin-bottom: 35px; padding-left: 5px; font-weight: bold; }
+        
+        /* MENU SIDEBAR: Gaya Transparan & Minimalis */
+        .sidebar-menu { width: 100%; flex-grow: 1; }
+        .sidebar-menu a { 
+            display: flex; align-items: center; color: rgba(255, 255, 255, 0.85); 
+            text-decoration: none; padding: 12px 15px; margin-bottom: 8px; border-radius: 10px; font-weight: 500; transition: all 0.2s ease;
+        }
+        .sidebar-menu a i { width: 28px; font-size: 1.1rem; }
+        .sidebar-menu a:hover { color: white; background-color: rgba(255, 255, 255, 0.1); }
+        .sidebar-menu a.active { background-color: #00b4d8; color: white; font-weight: 600; }
 
-        /* 2. Main Content (Warna Biru Cerah) */
-        .main-content { flex-grow: 1; background-color: #33ccff; padding: 40px; overflow-y: auto; }
+        /* TOMBOL LOGOUT */
+        .logout-btn { background-color: #ff4d4d !important; color: white !important; border: none; padding: 12px; border-radius: 10px; font-weight: bold; }
+        .logout-btn:hover { background-color: #cc0000 !important; }
+
+        /* AREA KONTEN UTAMA: Abu-abu Sejuk */
+        .main-content { flex-grow: 1; background-color: #f8fafc; padding: 40px; overflow-y: auto; height: 100vh; }
     </style>
 </head>
 <body>
 
-    <div class="sidebar">
-        <div class="sidebar-logo">
-            <h6 class="mb-0">APOTEK</h6>
-            <small>Tanjung Sari Farma</small>
+    <div class="wrapper">
+        <div class="sidebar">
+            <div class="sidebar-brand">Apotek TS Farma</div>
+            <div class="sidebar-role">
+                {{ auth()->user()->username === 'pemilik' ? 'Pemilik Area' : 'Staff Kasir Area' }}
+            </div>
+            
+            <div class="sidebar-menu">
+                <a href="{{ route('dashboard') }}" class="{{ request()->is('dashboard') ? 'active' : '' }}">
+                    <i class="fa-solid fa-chart-pie"></i> Dashboard
+                </a>
+                <a href="{{ route('obat.index') }}" class="{{ request()->is('obat*') ? 'active' : '' }}">
+                    <i class="fa-solid fa-capsules"></i> Data Obat
+                </a>
+
+                @if(auth()->user()->username === 'pemilik')
+                    <a href="{{ route('distributor.index') }}" class="{{ request()->is('distributor*') ? 'active' : '' }}">
+                        <i class="fa-solid fa-truck"></i> Distributor
+                    </a>
+                    <a href="{{ route('transaksi.index') }}" class="{{ request()->is('transaksi') ? 'active' : '' }}">
+                        <i class="fa-solid fa-receipt"></i> Transaksi
+                    </a>
+                    <a href="{{ route('rekap.index') }}" class="{{ request()->is('rekap-penjualan*') ? 'active' : '' }}">
+                        <i class="fa-solid fa-file-invoice-dollar"></i> Rekapitulasi Penjualan
+                    </a>
+                @else
+                    <a href="{{ route('transaksi.create') }}" class="{{ request()->is('transaksi/create') ? 'active' : '' }}">
+                        <i class="fa-solid fa-barcode"></i> Kasir (Scan Barcode)
+                    </a>
+                @endif
+            </div>
+
+            <form action="/logout" method="POST" class="w-100 mt-auto">
+                @csrf
+                <button type="submit" class="btn logout-btn w-100 fw-bold">
+                    <i class="fa-solid fa-right-from-bracket me-2"></i>Logout
+                </button>
+            </form>
         </div>
-        
-        <div class="sidebar-menu">
-            <a href="{{ route('dashboard') }}" class="{{ request()->is('dashboard') ? 'active' : '' }}">Dashboard</a>
-            <a href="{{ route('obat.index') }}" class="{{ request()->is('obat*') ? 'active' : '' }}">Data Obat</a>
-            <a href="{{ route('distributor.index') }}" class="{{ request()->is('distributor*') ? 'active' : '' }}">Distributor</a>
-            <a href="{{ route('transaksi.index') }}" class="{{ request()->is('transaksi*') ? 'active' : '' }}">Transaksi</a>
-            
-            <a href="{{ route('rekap.index') }}" class="{{ request()->is('rekap-penjualan*') ? 'active' : '' }}">Rekapitulasi Penjualan</a>
-            
-            <a href="#" class="logout-btn">Logout</a>
+
+        <div class="main-content">
+            @yield('content')
         </div>
     </div>
-    <div class="main-content">
-        @yield('content')
-    </div>
-    </body>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+</body>
 </html>
