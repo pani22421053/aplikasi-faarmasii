@@ -67,18 +67,21 @@
                             </td>
                             <td>
                                 <div class="p-2 bg-light rounded" style="font-size: 0.85rem; max-width: 320px;">
-                                    <div class="d-flex justify-content-between mb-1">
+                                    <div class="d-flex justify-content-between {{ auth()->user()->username === 'pemilik' ? 'mb-1' : '' }}">
                                         <span class="text-muted">Umum:</span>
                                         <span class="fw-bold text-success">Rp {{ number_format($item->harga, 0, ',', '.') }}</span>
                                     </div>
-                                    <div class="d-flex justify-content-between mb-1">
-                                        <span class="text-muted">Reseller (10%):</span>
-                                        <span class="fw-bold text-dark">Rp {{ number_format($item->harga_retail, 0, ',', '.') }}</span>
-                                    </div>
-                                    <div class="d-flex justify-content-between">
-                                        <span class="text-muted">Bidan (Disc 5%):</span>
-                                        <span class="fw-bold text-primary">Rp {{ number_format($item->harga_bidan, 0, ',', '.') }}</span>
-                                    </div>
+                                    
+                                    @if(auth()->user()->username === 'pemilik')
+                                        <div class="d-flex justify-content-between mb-1">
+                                            <span class="text-muted">Reseller (10%):</span>
+                                            <span class="fw-bold text-dark">Rp {{ number_format($item->harga_retail, 0, ',', '.') }}</span>
+                                        </div>
+                                        <div class="d-flex justify-content-between">
+                                            <span class="text-muted">Bidan (Disc 5%):</span>
+                                            <span class="fw-bold text-primary">Rp {{ number_format($item->harga_bidan, 0, ',', '.') }}</span>
+                                        </div>
+                                    @endif
                                 </div>
                             </td>
                             

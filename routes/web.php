@@ -16,6 +16,10 @@ Route::post('/login', [LoginController::class, 'authenticate'])->name('login.pos
 
 // 3. Grup Middleware (Hanya bisa dibuka kalau sudah LOGIN)
 Route::middleware('auth')->group(function () {
+    
+    // PERBAIKAN UTAMA: Rute Logout Resmi Menggunakan Metode POST
+    Route::post('/logout', [LoginController::class, 'logout'])->name('logout');
+
     // Rute Dashboard Utama
     Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
     Route::get('/pemilik/dashboard', [DashboardController::class, 'index']);

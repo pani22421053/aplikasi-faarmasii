@@ -77,7 +77,7 @@
                 @endif
             </div>
 
-            <form action="/logout" method="POST" class="w-100 mt-auto">
+            <form action="{{ route('logout') }}" method="POST" class="w-100 mt-auto">
                 @csrf
                 <button type="submit" class="btn logout-btn w-100 fw-bold">
                     <i class="fa-solid fa-right-from-bracket me-2"></i>Logout

@@ -28,31 +28,37 @@ class LoginController extends Controller
 
         // Cek apakah username & password cocok di database
         if (Auth::attempt($credentials)) {
-        $request->session()->regenerate();
+            $request->session()->regenerate();
 
-        // AMBIL ROLE USER UNTUK PENENTUAN HALAMAN
-        $user = Auth::user();
+            // AMBIL ROLE USER UNTUK PENENTUAN HALAMAN
+            $user = Auth::user();
 
-        if ($user->role == 'pemilik') {
-            return redirect()->intended('/pemilik/dashboard');
-        } else {
-            return redirect()->intended('/kasir/dashboard');
+            if ($user->role == 'pemilik') {
+                return redirect()->intended('/pemilik/dashboard');
+            } else {
+                return redirect()->intended('/kasir/dashboard');
+            }
         }
-    }
 
         // Jika GAGAL (username/password salah), balik ke login dengan pesan error
         return back()->with('loginError', 'Username atau Password salah ya Pani!');
     }
 
     /**
-     * 3. Fungsi Logout (Biar lengkap skripsinya!)
+     * 3. Fungsi Logout (Sudah diperbaiki biar langsung ke halaman login)
+     */
+    /**
+     * 3. Fungsi Logout (Pakai URL langsung biar anti-gagal!)
      */
     public function logout(Request $request)
     {
         Auth::logout();
+        
         $request->session()->invalidate();
         $request->session()->regenerateToken();
 
-        return redirect('/');
+        // Kita tembak langsung ke URL '/login'
+       
+        return redirect()->route('login');
     }
 }

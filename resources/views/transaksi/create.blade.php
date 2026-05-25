@@ -42,7 +42,16 @@
     .total-box { background: #1e293b; color: white; border-radius: 20px; padding: 25px; display: flex; justify-content: space-between; align-items: center; }
     .big-price { font-size: 2.8rem; font-weight: 800; color: #38bdf8; }
     .btn-selesaikan { background: #facc15; color: #1e293b; font-size: 1.4rem; font-weight: bold; padding: 15px 40px; border-radius: 15px; border: none; transition: 0.3s; }
+
+    /* CSS KHUSUS PRINT: Menyembunyikan seluruh elemen web kasir saat printer menyala */
+    @media print {
+        body *, .full-container, .sidebar, .wrapper { display: none !important; }
+        #area-print-struk, #area-print-struk * { display: block !important; }
+        #area-print-struk { position: absolute; left: 0; top: 0; width: 100%; }
+    }
 </style>
+
+<div id="area-print-struk" style="display: none;"></div>
 
 <div class="full-container">
     <div class="mb-3">
@@ -68,7 +77,6 @@
                     <select id="kategori_pembeli" class="form-control form-control-lg-custom">
                         <option value="umum">Umum (Standard)</option>
                         
-                        {{-- 🌟 SINKRONISASI DATABASE: Diubah ke .username agar sinkron --}}
                         @if(auth()->user()->username === 'pemilik')
                             <option value="bidan">Bidan (Harga Khusus)</option>
                             <option value="reseller">Reseller (Retail)</option>
@@ -230,7 +238,7 @@
             $('#total_bayar').text('Rp ' + total.toLocaleString('id-ID'));
         }
 
-        // 4. SIMPAN & CETAK TRANSAKSI
+        // 4. SIMPAN & LANGSUNG CETAK DI TEMPAT (ANTI TAB BARU)
         $('#btn_simpan').on('click', function() {
             var items = [];
             
@@ -269,22 +277,27 @@
                     kategori_pembeli: $('#kategori_pembeli').val()
                 },
                 success: function(response) {
-                    alert("Simpan Berhasil!");
-                    
-                    // 🌟 TAMBAHAN UTAMA: Membuka tab cetak struk di tab baru, lalu me-reload halaman kasir
+                    // Jika sukses simpan database, panggil halaman struk secara background
                     if(response.redirect_url) {
-                        window.open(response.redirect_url, '_blank');
+                        $.get(response.redirect_url, function(htmlStruk) {
+                            // Masukkan html struk ke dalam kotak tersembunyi
+                            $('#area-print-struk').html(htmlStruk);
+                            
+                            // Jalankan perintah print bawaan komputer di halaman ini
+                            window.print();
+                            
+                            // Bersihkan isi kotak struk & reload halaman kasir
+                            $('#area-print-struk').html('');
+                            location.reload();
+                        });
+                    } else {
+                        alert("Simpan Berhasil!");
+                        location.reload();
                     }
-                    location.reload(); 
                 },
                 error: function(xhr) {
                     tombol.prop('disabled', false).text('SIMPAN & CETAK');
-                    
-                    if (xhr.responseJSON && xhr.responseJSON.message) {
-                        alert(xhr.responseJSON.message);
-                    } else {
-                        alert("Terjadi kesalahan pada server (Error " + xhr.status + ").");
-                    }
+                    alert("Terjadi kesalahan sistem.");
                     console.error(xhr.responseText);
                 }
             });
