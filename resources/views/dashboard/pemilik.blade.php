@@ -162,7 +162,6 @@
             <p class="mb-0 text-white-50">Selamat bekerja. Kamu login sebagai <strong>{{ strtoupper($user->role) }}</strong>.</p>
         </div>
 
-        {{-- 🟢 PERBAIKAN 1: MEMBUNGKUS KOTAK DENGAN LINK REFRESH PARAMETER CLUSTER --}}
         <div class="row g-4">
             <div class="col-md-3">
                 <a href="{{ route('dashboard', ['cluster' => 1]) }}" class="text-decoration-none">
@@ -185,7 +184,7 @@
                             <span class="badge bg-warning text-dark small fw-bold">Cluster 2</span>
                         </div>
                         <h6 class="{{ request('cluster') == '2' ? 'text-dark-50' : 'text-muted' }} fw-bold text-uppercase small" style="font-size: 0.75rem;">Mendekati Kadaluwarsa</h6>
-                        <h3 class="fw-bold text-dark mt-2">{{ $totalCluster2 }} <span class="fs-6 opacity-75 font-weight-normal">Obat</span></h3>
+                        <h3 class="fw-bold {{ request('cluster') == '2' ? 'text-white' : 'text-dark' }} mt-2">{{ $totalCluster2 }} <span class="fs-6 opacity-75 font-weight-normal">Obat</span></h3>
                     </div>
                 </a>
             </div>
@@ -207,7 +206,7 @@
                 <a href="{{ route('dashboard', ['cluster' => 'all']) }}" class="text-decoration-none">
                     <div class="stat-card shadow-sm {{ request('cluster') == 'all' || !request('cluster') ? 'bg-primary text-white' : '' }}" style="border-left: 5px solid var(--biru-figma); cursor: pointer;">
                         <div class="d-flex justify-content-between align-items-center mb-2">
-                            <div class="text-primary style="font-size: 2rem;"><i class="fas fa-pills text-white"></i></div>
+                            <div class="text-primary" style="font-size: 2rem;"><i class="fas fa-pills text-white"></i></div>
                             <span class="badge bg-info text-white small fw-bold">Semua</span>
                         </div>
                         <h6 class="fw-bold text-uppercase small opacity-75" style="font-size: 0.75rem;">Total Keseluruhan Obat</h6>
@@ -217,7 +216,6 @@
             </div>
         </div>
 
-        {{-- 🟢 PERBAIKAN 2: SATU TABEL UTAMA DINAMIS SESUAI KOTAK YANG DIKLIK --}}
         <div class="table-card">
             <div class="d-flex justify-content-between align-items-center mb-4">
                 <h5 class="fw-bold mb-0" style="color: var(--biru-gelap)">
@@ -253,7 +251,6 @@
                     <thead class="table-dark">
                         <tr class="small text-uppercase">
                             <th class="ps-3">Nama Obat</th>
-                        
                             <th class="text-center">Stok Terkini</th>
                             <th>Tanggal Kadaluarsa</th>
                             <th class="text-center">Hasil K-Means</th>
@@ -263,7 +260,6 @@
                         @forelse($dataTabelObat as $obat)
                         <tr>
                             <td class="fw-bold text-dark ps-3 py-3">{{ $obat->nama_obat }}</td>
-                            
                             <td class="text-center fw-bold">{{ $obat->stok }}</td>
                             <td class="fw-bold text-muted">
                                 {{ !empty($obat->tgl_kadaluarsa) ? \Carbon\Carbon::parse($obat->tgl_kadaluarsa)->format('d/m/Y') : '-' }}

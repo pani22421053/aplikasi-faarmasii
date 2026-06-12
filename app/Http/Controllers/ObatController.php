@@ -7,14 +7,10 @@ use App\Models\MedicineBatch;
 use App\Models\Distributor;
 use App\Models\Pembelian;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
 use Carbon\Carbon;
 
 class ObatController extends Controller
 {
-    /**
-     * Menampilkan daftar obat dengan fitur Cari dan Filter
-     */
     public function index(Request $request)
     {
         $cari = $request->input('search');
@@ -34,9 +30,6 @@ class ObatController extends Controller
         return view('obat.index', compact('semua_obat', 'daftar_kategori'));
     }
 
-    /**
-     * Menampilkan form tambah obat baru
-     */
     public function create()
     {
         $distributors = Distributor::all();
@@ -45,9 +38,6 @@ class ObatController extends Controller
         return view('obat.create', compact('distributors', 'riwayatMasuk'));
     }
     
-    /**
-     * Menyimpan data obat baru dari form tambah data manual
-     */
     public function store(Request $request)
     {
         $request->validate([
@@ -63,39 +53,35 @@ class ObatController extends Controller
         try {
             $modal = $request->harga_modal;
 
-            // LOGIKA HARGA: Reseller +10%, Umum +25%, Bidan (Umum - 5%)
             $hargaReseller = ceil($modal + ($modal * 0.10)); 
             $hargaUmum     = ceil($modal + ($modal * 0.25)); 
             $hargaBidan    = ceil($hargaUmum - ($hargaUmum * 0.05)); 
 
-            // 🟢 FIX TOTAL TANDA KURUNG: Rantai DB Transaction ditutup dengan sempurna pada baris akhir
-            DB::transaction(function () use ($request, $modal, $hargaReseller, $hargaUmum, $hargaBidan) {
-                
-                $obat = Obat::create([
-                    'barcode'        => $request->barcode,
-                    'distributor_id' => $request->distributor_id,
-                    'nama_obat'      => $request->nama_obat,
-                    'kategori'       => $request->kategori,
-                    'stok'           => $request->stok,
-                    'harga_modal'    => $modal,
-                    'harga_bidan'    => $hargaBidan,
-                    'harga_retail'   => $hargaReseller,
-                    'harga'          => $hargaUmum,
-                    'tgl_kadaluarsa' => $request->tgl_kadaluarsa,
-                ]);
+            $obat = Obat::create([
+                'barcode'        => $request->barcode,
+                'distributor_id' => $request->distributor_id,
+                'nama_obat'      => $request->nama_obat,
+                'kategori'       => $request->kategori,
+                'stok'           => $request->stok,
+                'harga_modal'    => $modal,
+                'harga_bidan'    => $hargaBidan,
+                'harga_retail'   => $hargaReseller,
+                'harga'          => $hargaUmum,
+                'tgl_kadaluarsa' => $request->tgl_kadaluarsa,
+            ]);
 
-                // Simpan ke tabel MEDICINE_BATCHES (Untuk FEFO/Stok)
-                MedicineBatch::create([
-                    'obat_id'         => $obat->id, 
-                    'distributor_id'  => $request->distributor_id,
-                    'no_batch'        => $request->no_batch,
-                    'stok_masuk'      => $request->stok,
-                    'sisa_stok'       => $request->stok,
-                    'harga_beli'      => $modal,
-                    'tgl_masuk'       => now(),
-                    'tgl_kadaluarsa'  => $request->tgl_kadaluarsa,
-                ]);
-            });
+            MedicineBatch::create([
+                'obat_id'         => $obat->id, 
+                'distributor_id'  => $request->distributor_id,
+                'no_batch'        => $request->no_batch,
+                'stok_masuk'      => $request->stok,
+                'sisa_stok'       => $request->stok,
+                'harga_beli'      => $modal,
+                'tgl_masuk'       => now(),
+                'tgl_kadaluarsa'  => $request->tgl_kadaluarsa,
+            ]);
+
+            $this->hitungKmeans();
 
             return redirect()->route('obat.index')->with('success', 'Data Obat Berhasil Disimpan!');
             
@@ -104,10 +90,6 @@ class ObatController extends Controller
         }
     }
 
-    /**
-     * FITUR AUTOMATION: IMPOR EXCEL PINTAR
-     * Otomatis membuat data distributor baru jika belum terdaftar di database
-     */
     public function prosesExcel(Request $request)
     {
         $request->validate([
@@ -120,61 +102,59 @@ class ObatController extends Controller
             
             fgetcsv($fileData); 
 
-            DB::transaction(function () use ($fileData) {
-                while (($row = fgetcsv($fileData, 1000, ',')) !== FALSE) {
-                    
-                    if (empty($row[0])) continue;
+            while (($row = fgetcsv($fileData, 1000, ',')) !== FALSE) {
+                
+                if (empty($row[0])) continue;
 
-                    $namaDistributorExcel = $row[3] ?? 'Distributor Umum';
+                $namaDistributorExcel = $row[3] ?? 'Distributor Umum';
 
-                    $distributor = Distributor::firstOrCreate([
-                        'nama_distributor' => trim($namaDistributorExcel)
-                    ]);
+                $distributor = Distributor::firstOrCreate([
+                    'nama_distributor' => trim($namaDistributorExcel)
+                ]);
 
-                    $modal = floatval($row[4]);
+                $modal = floatval($row[4]);
 
-                    $hargaReseller = ceil($modal + ($modal * 0.10)); 
-                    $hargaUmum     = ceil($modal + ($modal * 0.25)); 
-                    $hargaBidan    = ceil($hargaUmum - ($hargaUmum * 0.05));
+                $hargaReseller = ceil($modal + ($modal * 0.10)); 
+                $hargaUmum     = ceil($modal + ($modal * 0.25)); 
+                $hargaBidan    = ceil($hargaUmum - ($hargaUmum * 0.05));
 
-                    $tglExpired = !empty($row[2]) ? Carbon::parse($row[2])->format('Y-m-d') : now()->addYears(2)->format('Y-m-d');
+                $tglExpired = !empty($row[2]) ? Carbon::parse($row[2])->format('Y-m-d') : now()->addYears(2)->format('Y-m-d');
 
-                    $obat = Obat::create([
-                        'nama_obat'      => $row[0], 
-                        'stok'           => intval($row[1]), 
-                        'tgl_kadaluarsa' => $tglExpired,
-                        'distributor_id' => $distributor->id, 
-                        'harga_modal'    => $modal,
-                        'harga_retail'   => $hargaReseller,
-                        'harga'          => $hargaUmum,
-                        'harga_bidan'    => $hargaBidan,
-                        'kategori'       => $row[5] ?? 'Obat Bebas', 
-                    ]);
+                $obat = Obat::create([
+                    'nama_obat'      => $row[0], 
+                    'stok'           => intval($row[1]), 
+                    'tgl_kadaluarsa' => $tglExpired,
+                    'distributor_id' => $distributor->id, 
+                    'harga_modal'    => $modal,
+                    'harga_retail'   => $hargaReseller,
+                    'harga'          => $hargaUmum,
+                    'harga_bidan'    => $hargaBidan,
+                    'kategori'       => $row[5] ?? 'Obat Bebas', 
+                ]);
 
-                    MedicineBatch::create([
-                        'obat_id'         => $obat->id,
-                        'distributor_id'  => $distributor->id,
-                        'no_batch'        => $row[6] ?? 'BATCH-' . rand(100,999), 
-                        'stok_masuk'      => intval($row[1]),
-                        'sisa_stok'       => intval($row[1]),
-                        'harga_beli'      => $modal,
-                        'tgl_masuk'       => now(),
-                        'tgl_kadaluarsa'  => $tglExpired,
-                    ]);
-                }
-            });
+                MedicineBatch::create([
+                    'obat_id'         => $obat->id,
+                    'distributor_id'  => $distributor->id,
+                    'no_batch'        => $row[6] ?? 'BATCH-' . rand(100,999), 
+                    'stok_masuk'      => intval($row[1]),
+                    'sisa_stok'       => intval($row[1]),
+                    'harga_beli'      => $modal,
+                    'tgl_masuk'       => now(),
+                    'tgl_kadaluarsa'  => $tglExpired,
+                ]);
+            }
 
             fclose($fileData);
-            return redirect()->route('obat.index')->with('success', 'Hebat! Data Obat & Distributor Baru Berhasil Di-import Otomatis dari Excel!');
+
+            $this->hitungKmeans();
+
+            return redirect()->route('obat.index')->with('success', 'Hebat! Data Obat Berhasil di-import & Klastering Otomatis Berbasis Bulan Diperbarui!');
 
         } catch (\Exception $e) {
             return redirect()->route('obat.index')->with('error', 'Gagal Import Excel: ' . $e->getMessage());
         }
     }
 
-    /**
-     * Menampilkan form edit tanggal expired minimalis
-     */
     public function edit($id)
     {
         $obat = Obat::findOrFail($id);
@@ -182,9 +162,6 @@ class ObatController extends Controller
         return view('obat.edit', compact('obat', 'distributors'));
     }
 
-    /**
-     * FIX UTAMA EDIT TANGGAL: Mengubah format inputan web ke format database MySQL
-     */
     public function update(Request $request, $id)
     {
         $request->validate([
@@ -209,21 +186,17 @@ class ObatController extends Controller
             'tgl_kadaluarsa' => $tanggalDatabase,
         ]);
 
+        $this->hitungKmeans();
+
         return redirect()->route('obat.index')->with('success', 'Tanggal kedaluwarsa obat ' . $obat->nama_obat . ' berhasil diperbarui!');
     }
 
-    /**
-     * Menghapus data obat
-     */
     public function destroy($id)
     {
         Obat::findOrFail($id)->delete();
         return redirect()->route('obat.index')->with('success', 'Data Dihapus!');
     }
 
-    /**
-     * API Cek Barcode untuk transaksi kasir
-     */
     public function cekBarcode($barcode)
     {
         $obat = Obat::where('barcode', $barcode)->first();
@@ -239,5 +212,45 @@ class ObatController extends Controller
                 'message' => 'Obat tidak ditemukan di sistem!'
             ]);
         }
+    }
+
+    public function hitungKmeans()
+    {
+        $daftar_obat = Obat::whereNotNull('tgl_kadaluarsa')->get();
+
+        if ($daftar_obat->isEmpty()) {
+            return redirect()->route('obat.index')->with('error', 'Data obat kosong atau tidak ada tanggal kadaluarsa.');
+        }
+
+        $c1 = 9;  
+        $c2 = 22; 
+        $c3 = 32; 
+
+        foreach ($daftar_obat as $obat) {
+            $tgl_exp = Carbon::parse($obat->tgl_kadaluarsa);
+            $hari_ini = Carbon::today();
+            
+            $bulan_menuju_exp = $hari_ini->diffInMonths($tgl_exp, false); 
+            
+            $jarak_c1 = abs($bulan_menuju_exp - $c1);
+            $jarak_c2 = abs($bulan_menuju_exp - $c2);
+            $jarak_c3 = abs($bulan_menuju_exp - $c3);
+
+            $jarak_terkecil = min($jarak_c1, $jarak_c2, $jarak_c3);
+
+            if ($jarak_terkecil == $jarak_c1) {
+                $cluster_terpilih = 1;
+            } elseif ($jarak_terkecil == $jarak_c2) {
+                $cluster_terpilih = 2;
+            } else {
+                $cluster_terpilih = 3;
+            }
+
+            Obat::where('id', $obat->id)->update([
+                'hitungan_kmeans' => $cluster_terpilih
+            ]);
+        }
+
+        return redirect()->route('obat.index')->with('success', 'Analisis Klaster Berhasil Diperbarui Berdasarkan Putaran Satuan Bulan (Centroid: 9, 22, 32)!');
     }
 }

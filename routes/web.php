@@ -30,41 +30,29 @@ Route::middleware('auth')->group(function () {
     // ==========================================
     // 🛒 MANAJEMEN TRANSAKSI & KASIR (SATU PINTU)
     // ==========================================
-    
-    // 🟢 AMAN: Rute API ditaruh paling atas agar tidak tertabrak parameter dinamis {id}
     Route::get('/transaksi/get-batch-info', [TransaksiController::class, 'getBatchInfo'])->name('transaksi.batch-info');
-
-    // Halaman Daftar Transaksi (Khusus Pemilik)
     Route::get('/transaksi', [TransaksiController::class, 'index'])->name('transaksi.index');
-    
-    // Halaman Kasir / Scan Barcode (Kasir & Pemilik)
     Route::get('/transaksi/tambah', [TransaksiController::class, 'create'])->name('transaksi.create');
-    
-    // Proses Simpan Transaksi ke Database
     Route::post('/transaksi/store', [TransaksiController::class, 'store'])->name('transaksi.store');
-    
-    // Halaman Detail Nota Transaksi (Sekarang aman di bawah)
     Route::get('/transaksi/{id}', [TransaksiController::class, 'show'])->name('transaksi.show');
-    
-    // Fitur Cetak Struk Otomatis (Tab Baru)
     Route::get('/transaksi/{id}/cetak', [TransaksiController::class, 'cetakStruk'])->name('transaksi.cetak');
 
     // ==========================================
-    // 📦 DATA MASTER LAINNYA
+    // 📦 DATA MASTER & K-MEANS SYSTEM
     // ==========================================
     Route::resource('distributor', DistributorController::class);
+    
+    // Rute Khusus Fitur K-Means Obat
+    Route::post('/obat/hitung-kmeans', [ObatController::class, 'hitungKmeans'])->name('obat.kmeans');
+    Route::get('/obat/cek-barcode/{barcode}', [ObatController::class, 'cekBarcode'])->name('obat.cekBarcode');
     Route::resource('obat', ObatController::class);
     
     Route::get('/rekap-penjualan', [RekapPenjualanController::class, 'index'])->name('rekap.index');
-    Route::get('/obat/cek-barcode/{barcode}', [ObatController::class, 'cekBarcode'])->name('obat.cekBarcode');
     Route::get('/rekap-stok', [RekapStokController::class, 'index'])->name('rekap.stok');
     
     // ==========================================
-    // 📂 FITUR IMPORT EXCEL BARU (DI DALAM GRUP AUTH)
+    // 📂 FITUR IMPORT EXCEL 
     // ==========================================
-    // Jalur untuk membuka halaman form upload
     Route::get('/import-obat', [ObatExcelController::class, 'index'])->name('obat.import-view');
-
-    // Jalur untuk memproses file Excel saat tombol submit diklik
     Route::post('/proses-obat', [ObatExcelController::class, 'prosesExcel'])->name('obat.proses-excel');
 });
