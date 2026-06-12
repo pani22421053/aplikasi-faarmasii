@@ -7,6 +7,8 @@ use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\LoginController; 
 use App\Http\Controllers\TransaksiController;
 use App\Http\Controllers\RekapPenjualanController;
+use App\Http\Controllers\RekapStokController;
+use App\Http\Controllers\ObatExcelController; 
 
 // 1. Halaman awal LANGSUNG ke Login
 Route::get('/', [LoginController::class, 'index'])->name('login');
@@ -17,7 +19,7 @@ Route::post('/login', [LoginController::class, 'authenticate'])->name('login.pos
 // 3. Grup Middleware (Hanya bisa dibuka kalau sudah LOGIN)
 Route::middleware('auth')->group(function () {
     
-    // PERBAIKAN UTAMA: Rute Logout Resmi Menggunakan Metode POST
+    // Perbaikan Rute Logout Resmi Menggunakan Metode POST
     Route::post('/logout', [LoginController::class, 'logout'])->name('logout');
 
     // Rute Dashboard Utama
@@ -28,6 +30,10 @@ Route::middleware('auth')->group(function () {
     // ==========================================
     // 🛒 MANAJEMEN TRANSAKSI & KASIR (SATU PINTU)
     // ==========================================
+    
+    // 🟢 AMAN: Rute API ditaruh paling atas agar tidak tertabrak parameter dinamis {id}
+    Route::get('/transaksi/get-batch-info', [TransaksiController::class, 'getBatchInfo'])->name('transaksi.batch-info');
+
     // Halaman Daftar Transaksi (Khusus Pemilik)
     Route::get('/transaksi', [TransaksiController::class, 'index'])->name('transaksi.index');
     
@@ -37,7 +43,7 @@ Route::middleware('auth')->group(function () {
     // Proses Simpan Transaksi ke Database
     Route::post('/transaksi/store', [TransaksiController::class, 'store'])->name('transaksi.store');
     
-    // Halaman Detail Nota Transaksi
+    // Halaman Detail Nota Transaksi (Sekarang aman di bawah)
     Route::get('/transaksi/{id}', [TransaksiController::class, 'show'])->name('transaksi.show');
     
     // Fitur Cetak Struk Otomatis (Tab Baru)
@@ -51,5 +57,14 @@ Route::middleware('auth')->group(function () {
     
     Route::get('/rekap-penjualan', [RekapPenjualanController::class, 'index'])->name('rekap.index');
     Route::get('/obat/cek-barcode/{barcode}', [ObatController::class, 'cekBarcode'])->name('obat.cekBarcode');
-    Route::get('/rekap-stok', [App\Http\Controllers\RekapStokController::class, 'index'])->name('rekap.stok');
+    Route::get('/rekap-stok', [RekapStokController::class, 'index'])->name('rekap.stok');
+    
+    // ==========================================
+    // 📂 FITUR IMPORT EXCEL BARU (DI DALAM GRUP AUTH)
+    // ==========================================
+    // Jalur untuk membuka halaman form upload
+    Route::get('/import-obat', [ObatExcelController::class, 'index'])->name('obat.import-view');
+
+    // Jalur untuk memproses file Excel saat tombol submit diklik
+    Route::post('/proses-obat', [ObatExcelController::class, 'prosesExcel'])->name('obat.proses-excel');
 });

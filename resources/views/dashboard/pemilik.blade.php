@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Dashboard | Apotek TS Farma</title>
+    <title>Dashboard Pemilik | Apotek TS Farma</title>
     
     <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;600&display=swap" rel="stylesheet">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
@@ -86,13 +86,15 @@
             border-radius: 20px;
             padding: 25px;
             box-shadow: 0 5px 15px rgba(0,0,0,0.05);
-            text-align: center;
+            text-align: left;
             border: none;
             transition: 0.3s;
+            height: 100%;
         }
 
         .stat-card:hover {
             transform: translateY(-5px);
+            box-shadow: 0 10px 20px rgba(0,0,0,0.1);
         }
 
         .table-card {
@@ -156,44 +158,86 @@
 
     <div class="main-content">
         <div class="welcome-card">
-            <h1 class="fw-bold">Halo, {{ Auth::user()->name }}! 👋</h1>
-            <p class="mb-0 text-white-50">Selamat bekerja. Kamu login sebagai <strong>{{ strtoupper(Auth::user()->role) }}</strong>.</p>
+            <h1 class="fw-bold">Halo, {{ $user->name }}! 👋</h1>
+            <p class="mb-0 text-white-50">Selamat bekerja. Kamu login sebagai <strong>{{ strtoupper($user->role) }}</strong>.</p>
         </div>
 
+        {{-- 🟢 PERBAIKAN 1: MEMBUNGKUS KOTAK DENGAN LINK REFRESH PARAMETER CLUSTER --}}
         <div class="row g-4">
-            <div class="col-md-4">
-                <div class="stat-card">
-                    <div class="mb-2 text-primary" style="font-size: 2.5rem;"><i class="fas fa-boxes"></i></div>
-                    <h6 class="text-muted fw-bold text-uppercase small">Total Stok (Unit)</h6>
-                    <h3 class="fw-bold text-dark">{{ number_format($totalStok, 0, ',', '.') }}</h3>
-                </div>
+            <div class="col-md-3">
+                <a href="{{ route('dashboard', ['cluster' => 1]) }}" class="text-decoration-none">
+                    <div class="stat-card shadow-sm {{ request('cluster') == '1' ? 'bg-danger text-white' : '' }}" style="border-left: 5px solid #dc3545; cursor: pointer;">
+                        <div class="d-flex justify-content-between align-items-center mb-2">
+                            <div class="{{ request('cluster') == '1' ? 'text-white' : 'text-danger' }}" style="font-size: 2rem;"><i class="fas fa-exclamation-triangle"></i></div>
+                            <span class="badge bg-danger text-white small fw-bold">Cluster 1</span>
+                        </div>
+                        <h6 class="{{ request('cluster') == '1' ? 'text-white-50' : 'text-muted' }} fw-bold text-uppercase small" style="font-size: 0.75rem;">Hampir Kadaluwarsa</h6>
+                        <h3 class="fw-bold {{ request('cluster') == '1' ? 'text-white' : 'text-dark' }} mt-2">{{ $totalCluster1 }} <span class="fs-6 opacity-75 font-weight-normal">Obat</span></h3>
+                    </div>
+                </a>
             </div>
 
-            <div class="col-md-4">
-                <div class="stat-card">
-                    <div class="mb-2 text-warning" style="font-size: 2.5rem;"><i class="fas fa-exclamation-triangle"></i></div>
-                    <h6 class="text-muted fw-bold text-uppercase small">Stok Menipis (< 10)</h6>
-                    <h3 class="fw-bold text-dark">{{ $stokMenipis }} <small class="text-muted fs-6">Batch</small></h3>
-                </div>
+            <div class="col-md-3">
+                <a href="{{ route('dashboard', ['cluster' => 2]) }}" class="text-decoration-none">
+                    <div class="stat-card shadow-sm {{ request('cluster') == '2' ? 'bg-warning text-dark' : '' }}" style="border-left: 5px solid #ffc107; cursor: pointer;">
+                        <div class="d-flex justify-content-between align-items-center mb-2">
+                            <div class="{{ request('cluster') == '2' ? 'text-dark' : 'text-warning' }}" style="font-size: 2rem;"><i class="fas fa-hourglass-half"></i></div>
+                            <span class="badge bg-warning text-dark small fw-bold">Cluster 2</span>
+                        </div>
+                        <h6 class="{{ request('cluster') == '2' ? 'text-dark-50' : 'text-muted' }} fw-bold text-uppercase small" style="font-size: 0.75rem;">Mendekati Kadaluwarsa</h6>
+                        <h3 class="fw-bold text-dark mt-2">{{ $totalCluster2 }} <span class="fs-6 opacity-75 font-weight-normal">Obat</span></h3>
+                    </div>
+                </a>
             </div>
 
-            <div class="col-md-4">
-                <div class="stat-card">
-                    <div class="mb-2 text-success" style="font-size: 2.5rem;"><i class="fas fa-money-bill-wave"></i></div>
-                    <h6 class="text-muted fw-bold text-uppercase small">Omzet Hari Ini</h6>
-                    <h3 class="fw-bold text-success">Rp {{ number_format($omzetHariIni, 0, ',', '.') }}</h3>
-                </div>
+            <div class="col-md-3">
+                <a href="{{ route('dashboard', ['cluster' => 3]) }}" class="text-decoration-none">
+                    <div class="stat-card shadow-sm {{ request('cluster') == '3' ? 'bg-success text-white' : '' }}" style="border-left: 5px solid #198754; cursor: pointer;">
+                        <div class="d-flex justify-content-between align-items-center mb-2">
+                            <div class="{{ request('cluster') == '3' ? 'text-white' : 'text-success' }}" style="font-size: 2rem;"><i class="fas fa-check-circle"></i></div>
+                            <span class="badge bg-success text-white small fw-bold">Cluster 3</span>
+                        </div>
+                        <h6 class="{{ request('cluster') == '3' ? 'text-white-50' : 'text-muted' }} fw-bold text-uppercase small" style="font-size: 0.75rem;">Cluster 3 (Aman)</h6>
+                        <h3 class="fw-bold {{ request('cluster') == '3' ? 'text-white' : 'text-dark' }} mt-2">{{ $totalCluster3 }} <span class="fs-6 opacity-75 font-weight-normal">Obat</span></h3>
+                    </div>
+                </a>
+            </div>
+
+            <div class="col-md-3">
+                <a href="{{ route('dashboard', ['cluster' => 'all']) }}" class="text-decoration-none">
+                    <div class="stat-card shadow-sm {{ request('cluster') == 'all' || !request('cluster') ? 'bg-primary text-white' : '' }}" style="border-left: 5px solid var(--biru-figma); cursor: pointer;">
+                        <div class="d-flex justify-content-between align-items-center mb-2">
+                            <div class="text-primary style="font-size: 2rem;"><i class="fas fa-pills text-white"></i></div>
+                            <span class="badge bg-info text-white small fw-bold">Semua</span>
+                        </div>
+                        <h6 class="fw-bold text-uppercase small opacity-75" style="font-size: 0.75rem;">Total Keseluruhan Obat</h6>
+                        <h3 class="fw-bold mt-2">{{ $totalObat }} <span class="fs-6 opacity-75 font-weight-normal">Jenis</span></h3>
+                    </div>
+                </a>
             </div>
         </div>
 
+        {{-- 🟢 PERBAIKAN 2: SATU TABEL UTAMA DINAMIS SESUAI KOTAK YANG DIKLIK --}}
         <div class="table-card">
             <div class="d-flex justify-content-between align-items-center mb-4">
                 <h5 class="fw-bold mb-0" style="color: var(--biru-gelap)">
-                    <i class="fas fa-hourglass-half me-2"></i>Monitoring Stok FEFO
+                    <i class="fas fa-table me-2"></i>
+                    @if(request('cluster') == '1')
+                        Daftar Hasil Analisis: Cluster 1 (Hampir Kadaluwarsa)
+                    @elseif(request('cluster') == '2')
+                        Daftar Hasil Analisis: Cluster 2 (Mendekati Kadaluwarsa)
+                    @elseif(request('cluster') == '3')
+                        Daftar Hasil Analisis: Cluster 3 (Aman)
+                    @else
+                        Daftar Hasil Analisis: Semua Data Master Obat
+                    @endif
                 </h5>
                 
                 <div class="search-box" style="width: 350px;">
                     <form action="{{ route('dashboard') }}" method="GET" class="input-group">
+                        @if(request('cluster'))
+                            <input type="hidden" name="cluster" value="{{ request('cluster') }}">
+                        @endif
                         <input type="text" name="search" class="form-control" 
                                placeholder="Cari nama obat..." 
                                value="{{ request('search') }}">
@@ -205,36 +249,47 @@
             </div>
 
             <div class="table-responsive">
-                <table class="table table-hover align-middle">
-                    <thead>
-                        <tr class="text-muted small">
-                            <th>NAMA OBAT</th>
-                            <th>NO. BATCH</th>
-                            <th>TGL. KADALUARSA</th>
-                            <th class="text-center">SISA STOK</th>
+                <table class="table table-striped table-hover align-middle">
+                    <thead class="table-dark">
+                        <tr class="small text-uppercase">
+                            <th class="ps-3">Nama Obat</th>
+                        
+                            <th class="text-center">Stok Terkini</th>
+                            <th>Tanggal Kadaluarsa</th>
+                            <th class="text-center">Hasil K-Means</th>
                         </tr>
                     </thead>
                     <tbody>
-                        @forelse($batches as $batch)
+                        @forelse($dataTabelObat as $obat)
                         <tr>
-                            <td class="fw-bold">{{ $batch->medicine->nama_obat }}</td>
-                            <td><span class="badge bg-light text-dark">{{ $batch->no_batch }}</span></td>
-                            <td>{{ \Carbon\Carbon::parse($batch->tgl_kadaluarsa)->format('d/m/Y') }}</td>
+                            <td class="fw-bold text-dark ps-3 py-3">{{ $obat->nama_obat }}</td>
+                            
+                            <td class="text-center fw-bold">{{ $obat->stok }}</td>
+                            <td class="fw-bold text-muted">
+                                {{ !empty($obat->tgl_kadaluarsa) ? \Carbon\Carbon::parse($obat->tgl_kadaluarsa)->format('d/m/Y') : '-' }}
+                            </td>
                             <td class="text-center">
-                                <span class="fw-bold {{ $batch->sisa_stok < 10 ? 'text-danger' : 'text-dark' }}">
-                                    {{ $batch->sisa_stok }}
-                                </span>
+                                @if(($obat->hitungan_kmeans ?? 3) == 1)
+                                    <span class="badge bg-danger px-3 py-1.5 fw-bold">Cluster 1</span>
+                                @elseif(($obat->hitungan_kmeans ?? 3) == 2)
+                                    <span class="badge bg-warning text-dark px-3 py-1.5 fw-bold">Cluster 2</span>
+                                @else
+                                    <span class="badge bg-success px-3 py-1.5 fw-bold">Cluster 3</span>
+                                @endif
                             </td>
                         </tr>
                         @empty
                         <tr>
-                            <td colspan="4" class="text-center py-4 text-muted">Data tidak ditemukan.</td>
+                            <td colspan="5" class="text-center py-5 text-muted small">
+                                <i class="fas fa-folder-open d-block mb-2 fa-2x"></i> Tidak ada data obat ditemukan untuk kriteria ini.
+                            </td>
                         </tr>
                         @endforelse
                     </tbody>
                 </table>
             </div>
         </div>
+
     </div>
 
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>

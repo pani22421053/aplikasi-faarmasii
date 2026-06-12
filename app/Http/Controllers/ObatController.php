@@ -5,10 +5,10 @@ namespace App\Http\Controllers;
 use App\Models\Obat;
 use App\Models\MedicineBatch;
 use App\Models\Distributor;
+use App\Models\Pembelian;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use App\Models\Pembelian;
-
+use Carbon\Carbon;
 
 class ObatController extends Controller
 {
@@ -17,11 +17,9 @@ class ObatController extends Controller
      */
     public function index(Request $request)
     {
-        // 1. Ambil input dari form pencarian di index.blade.php
         $cari = $request->input('search');
         $kategori = $request->input('kategori');
 
-        // 2. Query ke database dengan kondisi (When)
         $semua_obat = Obat::when($cari, function ($query, $cari) {
                 return $query->where('nama_obat', 'like', '%' . $cari . '%');
             })
@@ -31,23 +29,25 @@ class ObatController extends Controller
             ->latest()
             ->get();
 
-        // 3. Ambil daftar kategori unik untuk dropdown filter
         $daftar_kategori = Obat::select('kategori')->distinct()->pluck('kategori');
 
         return view('obat.index', compact('semua_obat', 'daftar_kategori'));
     }
 
+    /**
+     * Menampilkan form tambah obat baru
+     */
     public function create()
     {
         $distributors = Distributor::all();
-        
-        // Ambil 5 riwayat barang masuk terbaru untuk ditampilkan di bawah form
         $riwayatMasuk = Pembelian::with('obat')->orderBy('created_at', 'desc')->take(5)->get();
 
         return view('obat.create', compact('distributors', 'riwayatMasuk'));
     }
     
-
+    /**
+     * Menyimpan data obat baru dari form tambah data manual
+     */
     public function store(Request $request)
     {
         $request->validate([
@@ -68,9 +68,9 @@ class ObatController extends Controller
             $hargaUmum     = ceil($modal + ($modal * 0.25)); 
             $hargaBidan    = ceil($hargaUmum - ($hargaUmum * 0.05)); 
 
+            // 🟢 FIX TOTAL TANDA KURUNG: Rantai DB Transaction ditutup dengan sempurna pada baris akhir
             DB::transaction(function () use ($request, $modal, $hargaReseller, $hargaUmum, $hargaBidan) {
                 
-                // Simpan ke tabel OBATS
                 $obat = Obat::create([
                     'barcode'        => $request->barcode,
                     'distributor_id' => $request->distributor_id,
@@ -104,6 +104,77 @@ class ObatController extends Controller
         }
     }
 
+    /**
+     * FITUR AUTOMATION: IMPOR EXCEL PINTAR
+     * Otomatis membuat data distributor baru jika belum terdaftar di database
+     */
+    public function prosesExcel(Request $request)
+    {
+        $request->validate([
+            'file' => 'required|mimes:csv,txt'
+        ]);
+
+        try {
+            $file = $request->file('file');
+            $fileData = fopen($file->getRealPath(), 'r');
+            
+            fgetcsv($fileData); 
+
+            DB::transaction(function () use ($fileData) {
+                while (($row = fgetcsv($fileData, 1000, ',')) !== FALSE) {
+                    
+                    if (empty($row[0])) continue;
+
+                    $namaDistributorExcel = $row[3] ?? 'Distributor Umum';
+
+                    $distributor = Distributor::firstOrCreate([
+                        'nama_distributor' => trim($namaDistributorExcel)
+                    ]);
+
+                    $modal = floatval($row[4]);
+
+                    $hargaReseller = ceil($modal + ($modal * 0.10)); 
+                    $hargaUmum     = ceil($modal + ($modal * 0.25)); 
+                    $hargaBidan    = ceil($hargaUmum - ($hargaUmum * 0.05));
+
+                    $tglExpired = !empty($row[2]) ? Carbon::parse($row[2])->format('Y-m-d') : now()->addYears(2)->format('Y-m-d');
+
+                    $obat = Obat::create([
+                        'nama_obat'      => $row[0], 
+                        'stok'           => intval($row[1]), 
+                        'tgl_kadaluarsa' => $tglExpired,
+                        'distributor_id' => $distributor->id, 
+                        'harga_modal'    => $modal,
+                        'harga_retail'   => $hargaReseller,
+                        'harga'          => $hargaUmum,
+                        'harga_bidan'    => $hargaBidan,
+                        'kategori'       => $row[5] ?? 'Obat Bebas', 
+                    ]);
+
+                    MedicineBatch::create([
+                        'obat_id'         => $obat->id,
+                        'distributor_id'  => $distributor->id,
+                        'no_batch'        => $row[6] ?? 'BATCH-' . rand(100,999), 
+                        'stok_masuk'      => intval($row[1]),
+                        'sisa_stok'       => intval($row[1]),
+                        'harga_beli'      => $modal,
+                        'tgl_masuk'       => now(),
+                        'tgl_kadaluarsa'  => $tglExpired,
+                    ]);
+                }
+            });
+
+            fclose($fileData);
+            return redirect()->route('obat.index')->with('success', 'Hebat! Data Obat & Distributor Baru Berhasil Di-import Otomatis dari Excel!');
+
+        } catch (\Exception $e) {
+            return redirect()->route('obat.index')->with('error', 'Gagal Import Excel: ' . $e->getMessage());
+        }
+    }
+
+    /**
+     * Menampilkan form edit tanggal expired minimalis
+     */
     public function edit($id)
     {
         $obat = Obat::findOrFail($id);
@@ -111,48 +182,50 @@ class ObatController extends Controller
         return view('obat.edit', compact('obat', 'distributors'));
     }
 
+    /**
+     * FIX UTAMA EDIT TANGGAL: Mengubah format inputan web ke format database MySQL
+     */
     public function update(Request $request, $id)
     {
         $request->validate([
-            'nama_obat'      => 'required',
-            'kategori'       => 'required',
-            'stok'           => 'required|numeric',
-            'harga_modal'    => 'required|numeric',
-            'tgl_kadaluarsa' => 'required|date',
+            'tgl_kadaluarsa' => 'required',
         ]);
 
         $obat = Obat::findOrFail($id);
-        $modal = $request->harga_modal;
-
-        // Hitung ulang harga otomatis
-        $hargaReseller = ceil($modal + ($modal * 0.10)); 
-        $hargaUmum     = ceil($modal + ($modal * 0.25)); 
-        $hargaBidan    = ceil($hargaUmum - ($hargaUmum * 0.05)); 
+        $tanggalInput = $request->tgl_kadaluarsa;
+        
+        if (str_contains($tanggalInput, '/')) {
+            $parts = explode('/', $tanggalInput);
+            if (count($parts) === 3) {
+                $tanggalDatabase = $parts[2] . '-' . $parts[1] . '-' . $parts[0];
+            } else {
+                $tanggalDatabase = Carbon::parse($tanggalInput)->format('Y-m-d');
+            }
+        } else {
+            $tanggalDatabase = Carbon::parse($tanggalInput)->format('Y-m-d');
+        }
 
         $obat->update([
-            'nama_obat'      => $request->nama_obat,
-            'kategori'       => $request->kategori,
-            'stok'           => $request->stok,
-            'harga_modal'    => $modal,
-            'harga_bidan'    => $hargaBidan,
-            'harga_retail'   => $hargaReseller,
-            'harga'          => $hargaUmum,
-            'tgl_kadaluarsa' => $request->tgl_kadaluarsa,
+            'tgl_kadaluarsa' => $tanggalDatabase,
         ]);
 
-        return redirect()->route('obat.index')->with('success', 'Berhasil Update Data!');
+        return redirect()->route('obat.index')->with('success', 'Tanggal kedaluwarsa obat ' . $obat->nama_obat . ' berhasil diperbarui!');
     }
 
+    /**
+     * Menghapus data obat
+     */
     public function destroy($id)
     {
         Obat::findOrFail($id)->delete();
         return redirect()->route('obat.index')->with('success', 'Data Dihapus!');
     }
-    // --- TAMBAHKAN INI DI BAGIAN BAWAH ---
 
+    /**
+     * API Cek Barcode untuk transaksi kasir
+     */
     public function cekBarcode($barcode)
     {
-        // Cari obat berdasarkan barcode
         $obat = Obat::where('barcode', $barcode)->first();
 
         if ($obat) {

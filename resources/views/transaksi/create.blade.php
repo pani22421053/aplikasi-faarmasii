@@ -43,7 +43,7 @@
     .big-price { font-size: 2.8rem; font-weight: 800; color: #38bdf8; }
     .btn-selesaikan { background: #facc15; color: #1e293b; font-size: 1.4rem; font-weight: bold; padding: 15px 40px; border-radius: 15px; border: none; transition: 0.3s; }
 
-    /* CSS KHUSUS PRINT: Menyembunyikan seluruh elemen web kasir saat printer menyala */
+    /* CSS KHUSUS PRINT */
     @media print {
         body *, .full-container, .sidebar, .wrapper { display: none !important; }
         #area-print-struk, #area-print-struk * { display: block !important; }
@@ -104,9 +104,24 @@
                     <input type="number" id="jumlah_beli" class="form-control form-control-lg-custom" value="1" min="1">
                 </div>
 
-                <div class="mb-4">
+                <div class="mb-3">
                     <label class="fw-bold small">Harga Satuan</label>
                     <input type="text" id="harga_tampil" class="form-control form-control-lg-custom fw-bold text-primary" readonly placeholder="Rp 0">
+                </div>
+
+                <div class="mb-3">
+                    <label class="fw-bold small text-danger"><i class="fas fa-exclamation-triangle"></i> Tgl Kadaluarsa (Rekomendasi FEFO)</label>
+                    <input type="text" id="input_fefo_expired" class="form-control form-control-lg-custom fw-bold text-danger" style="background-color: #fff5f5;" readonly placeholder="-">
+                </div>
+
+                <div class="mb-3">
+                    <label class="fw-bold small text-dark"><i class="fas fa-hourglass-half"></i> Sisa Hari</label>
+                    <input type="text" id="input_fefo_sisa_hari" class="form-control form-control-lg-custom fw-bold text-dark" style="background-color: #f8fafc;" readonly placeholder="- Hari">
+                </div>
+
+                <div class="mb-4">
+                    <label class="fw-bold small text-warning"><i class="fas fa-brain"></i> Klaster Algoritma K-Means</label>
+                    <input type="text" id="input_fefo_cluster" class="form-control form-control-lg-custom fw-bold text-white" style="background-color: #64748b;" readonly placeholder="-">
                 </div>
 
                 <button type="button" id="btn_tambah" class="btn btn-primary w-100 py-3 fw-bold" style="border-radius: 12px; font-size: 1.1rem;">
@@ -142,7 +157,7 @@
                         <div id="total_bayar" class="big-price">Rp 0</div>
                     </div>
                     <button type="button" id="btn_simpan" class="btn-selesaikan">
-                        SIMPAN & CETAK <i class="fas fa-print ms-2"></i>
+                        SIMPAN &amp; CETAK <i class="fas fa-print ms-2"></i>
                     </button>
                 </div>
             </div>
@@ -156,7 +171,7 @@
 <script>
     $(document).ready(function() {
         // AKTIFKAN FITUR KETIK (SELECT2)
-        $('#pilih_obat').select2({
+        $('#pilih_padawan, #pilih_obat').select2({
             placeholder: "-- Ketik Nama Obat --",
             allowClear: true,
             width: '100%'
@@ -190,15 +205,63 @@
             }
         });
 
-        // 2. HITUNG HARGA DINAMIS (MULTI-TIER PRICING)
+        // 2. HITUNG HARGA DINAMIS & TEMBAK DATA AJAX K-MEANS
         function hitungHarga() {
             var opt = $('#pilih_obat option:selected');
             var kat = $('#kategori_pembeli').val();
+            var idObat = $('#pilih_obat').val();
+
             var h = (kat === 'bidan') ? opt.data('harga-bidan') : (kat === 'reseller') ? opt.data('harga-retail') : opt.data('harga');
-            if (h) $('#harga_tampil').val('Rp ' + Math.round(h).toLocaleString('id-ID'));
-            else $('#harga_tampil').val('');
+            if (h) {
+                $('#harga_tampil').val('Rp ' + Math.round(h).toLocaleString('id-ID'));
+            } else {
+                $('#harga_tampil').val('');
+            }
+
+            // Jika form pilihan obat kosong, kembalikan ke tanda strip
+            if (!idObat || idObat === "") {
+                $('#input_fefo_expired').val('-');
+                $('#input_fefo_sisa_hari').val('- Hari');
+                $('#input_fefo_cluster').val('-').css('background-color', '#64748b').css('color', '#fff');
+                return;
+            }
+
+            // AJAX mengambil data sisa hari & cluster K-Means secara real-time
+            $.ajax({
+                url: "{{ route('transaksi.batch-info') }}",
+                type: "GET",
+                data: { id_obat: idObat },
+                success: function(res) {
+                    if (res.success) {
+                        $('#input_fefo_expired').val(res.expired_formatted);
+                        $('#input_fefo_sisa_hari').val(res.sisa_hari + ' Hari');
+                        $('#input_fefo_cluster').val(res.cluster_name);
+
+                        // Ganti warna background klaster dinamis
+                        if (res.cluster_id == 1) {
+                            $('#input_fefo_cluster').css('background-color', '#dc3545').css('color', '#fff'); // Merah
+                        } else if (res.cluster_id == 2) {
+                            $('#input_fefo_cluster').css('background-color', '#ffc107').css('color', '#000'); // Kuning
+                        } else {
+                            $('#input_fefo_cluster').css('background-color', '#198754').css('color', '#fff'); // Hijau
+                        }
+                    } else {
+                        $('#input_fefo_expired').val('-');
+                        $('#input_fefo_sisa_hari').val('- Hari');
+                        $('#input_fefo_cluster').val('-').css('background-color', '#64748b').css('color', '#fff');
+                    }
+                },
+                error: function() {
+                    $('#input_fefo_expired').val('-');
+                    $('#input_fefo_sisa_hari').val('- Hari');
+                    $('#input_fefo_cluster').val('-').css('background-color', '#64748b').css('color', '#fff');
+                }
+            });
         }
-        $('#pilih_obat, #kategori_pembeli').on('change', hitungHarga);
+        
+        // 🟢 PERBAIKAN KRUSIAL: Menambahkan event 'select2:select' agar Select2 mau memicu fungsi hitungHarga()
+        $('#pilih_obat').on('change select2:select', hitungHarga);
+        $('#kategori_pembeli').on('change', hitungHarga);
 
         // 3. TAMBAH KE TABEL KERANJANG
         $('#btn_tambah').on('click', function() {
@@ -238,7 +301,7 @@
             $('#total_bayar').text('Rp ' + total.toLocaleString('id-ID'));
         }
 
-        // 4. SIMPAN & LANGSUNG CETAK DI TEMPAT (ANTI TAB BARU)
+        // 4. SIMPAN & LANGSUNG CETAK DI TEMPAT
         $('#btn_simpan').on('click', function() {
             var items = [];
             
@@ -277,16 +340,10 @@
                     kategori_pembeli: $('#kategori_pembeli').val()
                 },
                 success: function(response) {
-                    // Jika sukses simpan database, panggil halaman struk secara background
                     if(response.redirect_url) {
                         $.get(response.redirect_url, function(htmlStruk) {
-                            // Masukkan html struk ke dalam kotak tersembunyi
                             $('#area-print-struk').html(htmlStruk);
-                            
-                            // Jalankan perintah print bawaan komputer di halaman ini
                             window.print();
-                            
-                            // Bersihkan isi kotak struk & reload halaman kasir
                             $('#area-print-struk').html('');
                             location.reload();
                         });

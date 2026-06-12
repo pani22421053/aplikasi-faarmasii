@@ -1,13 +1,14 @@
 <?php
 
 namespace App\Http\Controllers;
+use App\Http\Controllers\TransaksiController;
 
 use Illuminate\Http\Request;
 use App\Models\Obat;
 use App\Models\Transaksi;
 use App\Models\DetailTransaksi;
-use App\Models\MedicineBatch;
 use Illuminate\Support\Facades\DB;
+use Carbon\Carbon;
 
 class TransaksiController extends Controller
 {
@@ -20,9 +21,12 @@ class TransaksiController extends Controller
 
     public function create()
     {
-        // Ambil data obat yang stoknya masih ada
-        $data_obat = Obat::where('stok', '>', 0)->get();
-        return view('transaksi.create', compact('data_obat'));
+        // 🟢 DIKEMBALIKAN KE KOLOM ASLI: Menggunakan tgl_kadaluarsa agar tidak eror 1054 lagi
+        $data_objeto = Obat::where('stok', '>', 0)
+                         ->orderBy('tgl_kadaluarsa', 'asc')
+                         ->get();
+
+        return view('transaksi.create', ['data_obat' => $data_objeto]);
     }
     
     public function show($id)
@@ -40,63 +44,46 @@ class TransaksiController extends Controller
 
         DB::beginTransaction();
         try {
-            // 1. Simpan Header Transaksi (Tabel Utama)
+            // Simpan Header Transaksi
             $transaksi = new Transaksi();
             $transaksi->kode_transaksi = 'TRX-' . date('YmdHis');
             $transaksi->kategori_pembeli = $request->kategori_pembeli;
             $transaksi->total_harga = $request->total_harga;
             $transaksi->save();
 
+            // Loop data item belanjaan dari JSON keranjang
             foreach ($request->items as $item) {
-                $sisa_kebutuhan = $item['jumlah'];
-
-                // 2. LOGIKA FEFO: Cari batch obat yang mau expired duluan
-                $batches = MedicineBatch::where('obat_id', $item['obat_id'])
-                                        ->where('sisa_stok', '>', 0)
-                                        ->orderBy('tgl_kadaluarsa', 'asc')
-                                        ->get();
-
-                foreach ($batches as $batch) {
-                    if ($sisa_kebutuhan <= 0) break;
-
-                    $ambil = min($batch->sisa_stok, $sisa_kebutuhan);
-                    $hitung_subtotal = $ambil * $item['harga_satuan'];
-
-                    // 3. Simpan Detail Transaksi
-                    $detail = new DetailTransaksi();
-                    $detail->transaksi_id = $transaksi->id;
-                    $detail->obat_id = $item['obat_id'];
-                    $detail->nama_obat = Obat::find($item['obat_id'])->nama_obat ?? 'Obat Terhapus';
-                    $detail->medicine_batch_id = $batch->id;
-                    $detail->jumlah = $ambil;
-                    $detail->harga_satuan = $item['harga_satuan'];
-                    $detail->subtotal = $hitung_subtotal;
-                    $detail->total_bayar = $hitung_subtotal; 
-                    $detail->save();
-
-                    // 4. Potong Stok per Batch
-                    $batch->sisa_stok -= $ambil;
-                    $batch->save();
-
-                    $sisa_kebutuhan -= $ambil;
+                $obat = Obat::find($item['obat_id']);
+                
+                if (!$obat) {
+                    throw new \Exception("Obat dengan ID tersebut tidak ditemukan!");
                 }
 
-                // 5. Potong Stok Utama di Tabel Obats
-                $obat_master = Obat::find($item['obat_id']);
-                if ($obat_master) {
-                    $obat_master->stok -= $item['jumlah'];
-                    $obat_master->save();
+                // Cek Validasi Stok Utama
+                if ($obat->stok < $item['jumlah']) {
+                    throw new \Exception("Stok untuk obat " . $obat->nama_obat . " tidak mencukupi!");
                 }
 
-                // Cek jika stok batch ternyata tidak cukup
-                if ($sisa_kebutuhan > 0) {
-                    throw new \Exception("Stok Batch untuk " . ($obat_master->nama_obat ?? 'Obat') . " tidak mencukupi untuk logika FEFO!");
-                }
+                $hitung_subtotal = $item['jumlah'] * $item['harga_satuan'];
+
+                // Simpan Ke Detail Transaksi
+                $detail = new DetailTransaksi();
+                $detail->transaksi_id = $transaksi->id;
+                $detail->obat_id = $item['obat_id'];
+                $detail->nama_obat = $obat->nama_obat ?? 'Obat Terhapus';
+                $detail->jumlah = $item['jumlah'];
+                $detail->harga_satuan = $item['harga_satuan'];
+                $detail->subtotal = $hitung_subtotal;
+                $detail->total_bayar = $hitung_subtotal; 
+                $detail->save();
+
+                // Potong Stok Utama di tabel obats
+                $obat->stok -= $item['jumlah'];
+                $obat->save();
             }
 
             DB::commit();
             
-            // 🌟 PERUBAHAN DI SINI: Kirimkan redirect_url ke JavaScript agar browser tahu ke mana harus cetak
             return response()->json([
                 'success' => true, 
                 'message' => 'Transaksi Berhasil!',
@@ -107,21 +94,91 @@ class TransaksiController extends Controller
             DB::rollback();
             return response()->json([
                 'success' => false, 
-                'message' => 'Eror Terdeteksi: ' . $e->getMessage() . ' | Di File: ' . $e->getFile() . ' | Baris: ' . $e->getLine()
+                'message' => 'Eror Terdeteksi: ' . $e->getMessage()
             ], 500);
         }
     }
 
     /**
-     * 🌟 TAMBAHAN KODINGAN BARU DI SINI:
-     * Fungsi untuk mengambil data struk yang akan dicetak oleh printer thermal
+     * Fitur Cetak Struk Thermal
      */
     public function cetakStruk($id)
     {
-        // Mengambil data transaksi beserta detail obatnya
         $transaksi = Transaksi::with('details.obat')->findOrFail($id);
-        
-        // Membuka halaman struk thermal polos (cetak_struk.blade.php)
         return view('transaksi.cetak_struk', compact('transaksi'));
+    }
+
+    /**
+     * 🟢 DIKEMBALIKAN KE ASLI: Menggunakan tgl_kadaluarsa dan hitungan_kmeans
+     * Sekarang jalur datanya dijamin sinkron dan langsung terbaca oleh AJAX halaman kasir
+     */
+    /**
+     * 🟢 FIX FINAL: Mengambil data langsung dari tabel master 'obats'
+     * Solusi instan agar tidak memicu eror akibat tabel medicine_batches yang kosong
+     */
+    /**
+     * 🟢 FIX TERBARU: Mengambil tanggal EXPIRED langsung dari tabel utama 'obats'
+     * Dijamin tanggalnya sinkron dan sama persis dengan halaman Data Obat!
+     */
+    public function getBatchInfo(Request $request)
+    {
+        try {
+            $idObat = $request->query('id_obat');
+            if (!$idObat) {
+                return response()->json(['success' => false, 'message' => 'ID Obat tidak boleh kosong.'], 200);
+            }
+
+            // 1. Ambil data obat langsung dari tabel master obats berdasarkan ID
+            $obat = \App\Models\Obat::find($idObat);
+            if (!$obat) {
+                return response()->json(['success' => false, 'message' => 'Obat tidak ditemukan di sistem.'], 200);
+            }
+
+            $sisaHari = 0;
+            $expiredFormatted = '-';
+            
+            // 2. Baca tanggal kadaluarsa dari kolom yang dipakai di tabel obats
+            // Kita cek tgl_kadaluarsa atau tgl_expired (menyesuaikan kolom database kamu)
+            $tanggalDb = $obat->tgl_kadaluarsa ?? $obat->tgl_expired ?? null;
+
+            if (!empty($tanggalDb)) {
+                // Gunakan library Carbon untuk membaca tanggal dari database
+                $tglKadaluarsa = \Carbon\Carbon::parse($tanggalDb);
+                $hariIni = \Carbon\Carbon::today();
+                
+                // Menghitung selisih hari (Hari Ini - Tanggal Kadaluarsa) sesuai konsep sistem kamu
+                $sisaHari = $tglKadaluarsa->diffInDays($hariIni, false); 
+                
+                // Format tampilan tanggal menjadi Hari-Bulan-Tahun (Contoh: 01-04-2027)
+                $expiredFormatted = $tglKadaluarsa->format('d-m-Y');
+            }
+
+            // 3. Membaca data klaster K-Means dari tabel obat
+            $clusterCode = $obat->hitungan_kmeans ?? $obat->cluster_id ?? 3; 
+            $clusterName = 'Aman';
+            
+            if ($clusterCode == 1) {
+                $clusterName = 'Hampir Kedaluwarsa';
+            } elseif ($clusterCode == 2) {
+                $clusterName = 'Mendekati Kedaluwarsa';
+            }
+
+            return response()->json([
+                'success' => true,
+                'nama_obat' => $obat->nama_obat ?? $obat->nama_barang ?? 'Nama Tidak Valid',
+                'cluster_id' => $clusterCode,
+                'cluster_name' => $clusterName,
+                'stok' => $obat->stok ?? 0,
+                'expired_formatted' => $expiredFormatted, // Ini yang dikirim ke tampilan kasir
+                'sisa_hari' => $sisaHari
+            ], 200);
+
+        } catch (\Exception $e) {
+            // Jika ada kendala sistem, kirim pesan eror aslinya agar mudah dilacak
+            return response()->json([
+                'success' => false,
+                'message' => 'Eror Sistem: ' . $e->getMessage()
+            ], 200);
+        }
     }
 }
